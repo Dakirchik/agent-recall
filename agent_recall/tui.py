@@ -63,7 +63,66 @@ def fit(s: str, w: int, pad: bool = True) -> str:
     return res + " " * (w - width(res)) if pad else res
 
 
+# RGB values from DAKIR Nova. Only the interactive renderer paints the canvas.
+PALETTES = {
+    "dark": {
+        "bg": "16;14;24",
+        "surface": "25;22;33",
+        "ink": "248;245;255",
+        "muted": "185;179;201",
+        "accent": "196;166;255",
+        "tint": "51;39;71",
+        "danger": "255;152;155",
+        "success": "116;223;188",
+        "action": "255;176;32",
+        "onAction": "18;11;31"
+    },
+    "light": {
+        "bg": "252;251;255",
+        "surface": "255;255;255",
+        "ink": "18;11;31",
+        "muted": "96;88;111",
+        "accent": "99;53;173",
+        "tint": "238;230;255",
+        "danger": "172;35;60",
+        "success": "0;103;72",
+        "action": "255;176;32",
+        "onAction": "18;11;31"
+    }
+}
+
+
+_windows_vt = False
+
+
+def palette():
+    if "NO_COLOR" in os.environ or os.environ.get("TERM") == "dumb":
+        return None
+    if os.environ.get("COLORTERM", "").lower() not in ("truecolor", "24bit") and not os.getenv("WT_SESSION") and not _windows_vt:
+        return None
+    return PALETTES.get(os.getenv("DAKIR_THEME", "").lower(), PALETTES["dark"])
+
+
+def nova(text: str, role: str) -> str:
+    colors = palette()
+    if not colors:
+        return style(text, REV, BOLD) if role != "hint" else style(text, REV)
+    fg, bg = {
+        "heading": ("ink", "tint"),
+        "current": ("onAction", "action"),
+        "hint": ("accent", "surface"),
+    }[role]
+    weight = "" if role == "hint" else "1;"
+    return f"\x1b[{weight}38;2;{colors[fg]};48;2;{colors[bg]}m{text}\x1b[0m"
+
+
 def style(text: str, *codes: str) -> str:
+    if "NO_COLOR" in os.environ or os.environ.get("TERM") == "dumb":
+        codes = tuple(c for c in codes if c in (BOLD, REV))
+    elif (colors := palette()):
+        roles = {RED: "danger", GREEN: "success", YELLOW: "accent",
+                 BLUE: "accent", CYAN: "accent", DIM: "muted"}
+        codes = tuple("38;2;" + colors[roles[c]] if c in roles else c for c in codes)
     codes = tuple(c for c in codes if c)
     return f"\x1b[{';'.join(codes)}m{text}\x1b[0m" if codes and text else text
 
@@ -129,7 +188,8 @@ class Term:
             return
         if self._keys is None:
             if os.name == "nt":
-                _enable_vt()
+                global _windows_vt
+                _windows_vt = _enable_vt()
             else:
                 import termios
                 import tty
@@ -173,9 +233,13 @@ class Term:
     def draw(self, lines: list[str]) -> None:
         cols, rows = self.size()
         buf = ["\x1b[H"]
+        colors = palette()
+        base = f"\x1b[38;2;{colors['ink']};48;2;{colors['bg']}m" if colors else ""
         for i in range(rows):
             text = lines[i] if i < len(lines) else ""
-            buf.append(text + "\x1b[0m\x1b[K")
+            if base:
+                text = base + text.replace("\x1b[0m", "\x1b[0m" + base)
+            buf.append(text + "\x1b[K\x1b[0m")
             if i < rows - 1:
                 buf.append("\r\n")
         self.out.write("".join(buf))
@@ -268,12 +332,16 @@ def _read_key_unix() -> str:
 
 def header(title: str, crumbs: str, cols: int) -> list[str]:
     left = f" {APP_NAME} "
-    return [style(fit(f"{left}› {crumbs}", cols), REV, BOLD),
+    path = f"{left}› {crumbs}"
+    credit = " Built by DAKIR "
+    if width(path) + len(credit) + 2 <= cols:
+        path = fit(path, cols - len(credit)) + credit
+    return [nova(fit(path, cols), "heading"),
             style(fit(" " + title, cols), BOLD) if title else ""]
 
 
 def footer(hint: str, cols: int) -> str:
-    return style(fit(" " + hint, cols), REV)
+    return nova(fit(" " + hint, cols), "hint")
 
 
 def paint(line: Line, w: int) -> str:
@@ -313,6 +381,7 @@ def select(term: Term, items: list[Item], *, title: str = "", crumbs: str = "", 
     (`empty_means_cursor`) so a quick single choice needs no Space.
     → opens the details (or works as Enter with `right_enters`); ←, Backspace and Esc go back.
     """
+    profiles = not multi and any(i.key == "dakir" and not i.disabled and not i.header for i in items)
     chosen = [i.key for i in items if i.key in set(selected) and not i.header and not i.disabled]
     query = ""
     filtering = False
@@ -358,6 +427,11 @@ def select(term: Term, items: list[Item], *, title: str = "", crumbs: str = "", 
             cursor = first_selectable(vis)
         cols, rows = term.size()
         top = header(title, crumbs, cols)
+        if profiles and not filtering:
+            label = "D · DAKIR"
+            if palette():
+                label = T("T · Theme   ", "T · Тема   ") + label
+            top[1] = style(fit(" " + title, max(0, cols - width(label) - 2)), BOLD) + nova(" " + label + " ", "hint")
         if filtering or query:
             top.append(style(fit(T(f" Search: {query}", f" Поиск: {query}") + ("▏" if filtering else "") +
                                  (T("   (Esc — clear)", "   (Esc — сбросить)") if query else ""), cols), YELLOW))
@@ -392,7 +466,7 @@ def select(term: Term, items: list[Item], *, title: str = "", crumbs: str = "", 
             label_w = list_w - 2 - width(mark) - width(right)
             text = f"{pointer} {mark}{fit(it.label, label_w)}"
             if i == cursor:
-                rows_out.append(style(text + right, REV))
+                rows_out.append(nova(text + right, "current"))
             elif it.disabled:
                 rows_out.append(style(text + right, DIM))
             else:
@@ -433,6 +507,12 @@ def select(term: Term, items: list[Item], *, title: str = "", crumbs: str = "", 
         term.draw(lines)
 
         k = term.key()
+        if profiles and not filtering:
+            if k.lower() in ("d", "в"):
+                return SelectResult(keys=["dakir"])
+            if k.lower() in ("t", "е") and palette():
+                os.environ["DAKIR_THEME"] = "dark" if palette() is PALETTES["light"] else "light"
+                continue
         if filtering:
             if k == "enter":
                 filtering = False
@@ -679,7 +759,7 @@ def form(term: Term, fields: list[Field], *, title: str = "", crumbs: str = "",
                 if not rows_out or fields[idx[idx.index(i) - 1]].kind != "button":
                     rows_out.append("")
                 text = f"{'›' if on else ' '} [ {f.label} ]"
-                rows_out.append(style(fit(text, list_w), REV, BOLD) if on else fit(text, list_w))
+                rows_out.append(nova(fit(text, list_w), "current") if on else fit(text, list_w))
                 continue
             if f.kind == "toggle":
                 val = T("[x] yes", "[x] да") if f.value else T("[ ] no", "[ ] нет")
@@ -695,7 +775,7 @@ def form(term: Term, fields: list[Field], *, title: str = "", crumbs: str = "",
             mark = "!" if f.key in errors else ("›" if on else " ")
             row = f"{mark} {fit(f.label, label_w)} {fit(val, list_w - label_w - 3)}"
             if on:
-                rows_out.append(style(fit(row, list_w), REV))
+                rows_out.append(nova(fit(row, list_w), "current"))
             elif f.key in errors:
                 rows_out.append(style(fit(row, list_w), YELLOW))
             elif not str(f.value) and f.kind == "text":

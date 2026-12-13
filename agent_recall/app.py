@@ -76,6 +76,31 @@ def nice_title(title: str) -> str:
     return title
 
 
+def dakir_info():
+    return [(T("Aleksey Fomin · @Dakirchik", "Алексей Фомин · @Dakirchik"), BOLD),
+            (T("DAKIR — Engineering the Everyday.",
+               "DAKIR — Инженерия повседневности."), "")]
+
+
+def dakir_profiles(t: Term) -> None:
+    import webbrowser
+    urls = {"github": "https://github.com/Dakirchik", "habr": "https://habr.com/ru/users/Dakirchik/"}
+    items = [Item("github", "GitHub"), Item("habr", T("Habr", "Хабр")), Item("back", T("Back", "Назад"))]
+    result = select(t, items, title=T("Aleksey Fomin · @Dakirchik", "Алексей Фомин · @Dakirchik"),
+                    crumbs=T("About DAKIR", "О DAKIR"),
+                    details=lambda item: dakir_info() + [("", ""), (urls.get(item.key, ""), CYAN)],
+                    hint=T("Enter open in browser · Esc back", "Enter открыть в браузере · Esc назад"))
+    if result.back or result.keys[0] == "back":
+        return
+    url = urls[result.keys[0]]
+    try:
+        if webbrowser.open(url):
+            return
+    except (OSError, webbrowser.Error):
+        pass
+    message(t, [(url, CYAN)], title=T("Open in browser", "Открыть в браузере"))
+
+
 class App:
     def __init__(self, cfg: dict, term: Term):
         self.cfg = cfg
@@ -137,6 +162,7 @@ class App:
             Item("status", T("Status and paths", "Состояние и пути")),
             Item("language", T("Language: English", "Язык: русский")),
             Item("help", T("Help", "Помощь")),
+            Item("dakir", T("About DAKIR", "О DAKIR")),
             Item("quit", T("Quit", "Выход")),
         ]
         about = {
@@ -171,6 +197,7 @@ class App:
                         "Как найти и самостоятельно проверить задачу автосинхронизации в Windows, macOS или Linux."), ""),
                      (T("Includes expected results when enabled and after removal, plus checks for older installations.",
                         "Ожидаемые результаты при включении и после удаления, а также проверка старых установок."), DIM)],
+            "dakir": dakir_info(),
             "quit": [],
         }
         res = select(self.t, items, title=T("What do you want to do?", "Что сделать?"), crumbs=T("Home", "Главная"),
@@ -731,6 +758,9 @@ class App:
             return root
 
     # -- setup ----------------------------------------------------------------------------------------
+    def screen_dakir(self) -> None:
+        dakir_profiles(self.t)
+
     def screen_help(self) -> None:
         from .scheduler_help import current_os, scheduler_guide
         start = current_os()

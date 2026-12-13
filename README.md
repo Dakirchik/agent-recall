@@ -1,3 +1,5 @@
+![DAKIR · agent-recall](docs/dakir.svg)
+
 # agent-recall
 
 **English** · [Русский](README.ru.md)
@@ -8,13 +10,19 @@ GitHub history in one local SQLite file, lets agents search it over MCP, and tur
 handoff another AI can pick up.
 
 [![CI](https://github.com/Dakirchik/agent-recall/actions/workflows/ci.yml/badge.svg)](https://github.com/Dakirchik/agent-recall/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-FFB020.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab.svg)
 ![Windows · macOS · Linux](https://img.shields.io/badge/os-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555.svg)
 ![No vector DB](https://img.shields.io/badge/vector%20DB-none-success.svg)
 ![English · Русский](https://img.shields.io/badge/lang-English%20%C2%B7%20%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-informational.svg)
 
-![agent-recall: pick a session, see how it started and where it stopped, copy a handoff for another AI](docs/img/screenshot.png)
+In the main menu, press **D** for About DAKIR or **T** to switch themes for this session in a truecolor terminal.
+
+![agent-recall · DAKIR](docs/img/nova.png)
+
+[Light theme](docs/img/nova-light.png)
+
+Sample selection with demo data. Use the arrow keys to move, Enter to confirm and Esc to go back.
 
 ## Why
 
@@ -368,3 +376,17 @@ The terminal UI engine (`tui.py`) is shared with [skillpantry](https://github.co
 ## License
 
 [MIT](LICENSE)
+
+[DAKIR artwork terms](NOTICE.txt)
+
+---
+
+## About DAKIR
+
+In a truecolor terminal, set `DAKIR_THEME=light` before launching the interactive menu for the light palette. The default is dark. Set `NO_COLOR=1` to disable colors.
+
+Select **About DAKIR** in the main menu to open a profile in your browser.
+
+**DAKIR — Engineering the Everyday.**
+
+Built by DAKIR · [GitHub](https://github.com/Dakirchik) · [Habr](https://habr.com/ru/users/Dakirchik/)

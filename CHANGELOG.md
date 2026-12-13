@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+Updated the terminal interface with a light theme and clearer selection highlights. The About screen links to GitHub and Habr.
+
 ## 0.4.0 — 2026-11-02
 
 - **macOS and Linux installer**: `./install.sh` (or double-click `install.command` on macOS) and

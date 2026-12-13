@@ -1,0 +1,35 @@
+name: Publish release
+on:
+  push:
+    tags: ['v0.5.1']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Build and verify
+        shell: pwsh
+        run: |
+          python -m pip install pytest ".[mcp]"
+          if ($LASTEXITCODE) { throw "Install failed" }
+          python -m pytest -q --basetemp C:/release-tests-$env:GITHUB_RUN_ID
+          if ($LASTEXITCODE) { throw "Tests failed" }
+          git archive --format=zip --output=agent-recall-0.5.1.zip HEAD -- agent_recall brainctl.ps1 brainctl.sh install.cmd install.command install.sh pyproject.toml README.ru.md docs README.md LICENSE NOTICE.txt
+          if ($LASTEXITCODE) { throw "Packaging failed" }
+          Get-FileHash agent-recall-0.5.1.zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content SHA256SUMS.txt -Encoding utf8
+      - name: Publish tagged files
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v0.5.1" --verify-tag --title "agent-recall 0.5.1 — Terminal themes and readability" --notes-file RELEASE.md agent-recall-0.5.1.zip SHA256SUMS.txt

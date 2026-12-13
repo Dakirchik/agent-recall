@@ -20,6 +20,7 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
+from . import __version__
 from .importers import CLAUDE_COMPANION_ARCHIVES, detect_format, export_bundle, load_conversations
 from .i18n import _
 
@@ -270,7 +271,7 @@ class AppServer:
 
     def __enter__(self):
         try:
-            self.call("initialize", {"clientInfo": {"name": "agent_recall_import", "version": "0.4.0"},
+            self.call("initialize", {"clientInfo": {"name": "agent_recall_import", "version": __version__},
                                      "capabilities": {"experimentalApi": True}})
             self._send({"method": "initialized"})
             return self

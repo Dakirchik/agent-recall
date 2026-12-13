@@ -1,3 +1,5 @@
+![DAKIR · agent-recall](docs/dakir.svg)
+
 # agent-recall
 
 [English](README.md) · **Русский**
@@ -8,13 +10,19 @@ GitHub в один локальный SQLite-файл, даёт агентам �
 в handoff, с которого продолжит другой ИИ.
 
 [![CI](https://github.com/Dakirchik/agent-recall/actions/workflows/ci.yml/badge.svg)](https://github.com/Dakirchik/agent-recall/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-FFB020.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab.svg)
 ![Windows · macOS · Linux](https://img.shields.io/badge/os-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555.svg)
 ![No vector DB](https://img.shields.io/badge/vector%20DB-none-success.svg)
 ![English · Русский](https://img.shields.io/badge/lang-English%20%C2%B7%20%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-informational.svg)
 
-![agent-recall: выбрать сессию, увидеть, с чего началось и где остановились, скопировать handoff для другого ИИ](docs/img/screenshot-ru.png)
+В главном меню нажмите **D** для раздела «О DAKIR» или **T** для смены темы до выхода. Смена темы доступна в полноцветном терминале.
+
+![agent-recall · DAKIR](docs/img/nova-ru.png)
+
+[Светлая тема](docs/img/nova-ru-light.png)
+
+Пример выбора в терминале на демонстрационных данных. Стрелки перемещают курсор, Enter подтверждает выбор, Esc возвращает назад.
 
 ## Зачем
 
@@ -378,3 +386,17 @@ pytest
 ## Лицензия
 
 [MIT](LICENSE)
+
+[Условия использования графики DAKIR](NOTICE.txt)
+
+---
+
+## О DAKIR
+
+В терминале с поддержкой True Color можно задать `DAKIR_THEME=light` перед запуском меню для светлой темы. По умолчанию используется тёмная. Чтобы отключить цвета, задайте `NO_COLOR=1`.
+
+Выберите **О DAKIR** в главном меню, затем откройте нужный профиль в браузере.
+
+**DAKIR — Инженерия повседневности.**
+
+Built by DAKIR · [GitHub](https://github.com/Dakirchik) · [Хабр](https://habr.com/ru/users/Dakirchik/)
