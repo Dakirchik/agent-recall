@@ -398,4 +398,4 @@ Select **About DAKIR** in the main menu to open a profile in your browser.
 
 **DAKIR — Engineering the Everyday.**
 
-Built by [DAKIR](https://github.com/Dakirchik) · [Habr](https://habr.com/ru/users/Dakirchik/)
+Built by [DAKIR](https://dakir.tech/) · [Telegram](https://t.me/dakirtech)

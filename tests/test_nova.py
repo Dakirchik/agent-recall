@@ -22,7 +22,7 @@ def test_brand_profiles(monkeypatch):
     monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url) or True)
     for keys in (["esc"], ["enter"], ["down", "enter"], ["down", "down", "enter"]):
         dakir_profiles(Term(keys, out=StringIO(), size=(88, 24)))
-    assert opened == ["https://github.com/Dakirchik", "https://habr.com/ru/users/Dakirchik/"]
+    assert opened == ["https://dakir.tech/", "https://t.me/dakirtech"]
 
 
 def test_canvas_themes(monkeypatch):

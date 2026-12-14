@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+Open the [DAKIR website](https://dakir.tech/) and [Telegram](https://t.me/dakirtech) from About DAKIR. GitHub and Habr profiles are available on the website.
+
 ## 0.7.0
 
 Choose Codex conversations to transfer and continue a copy on another PC. Check for updates on demand with internet access and confirm before uninstalling.

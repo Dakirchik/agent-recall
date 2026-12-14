@@ -84,8 +84,8 @@ def dakir_info():
 
 def dakir_profiles(t: Term) -> None:
     import webbrowser
-    urls = {"github": "https://github.com/Dakirchik", "habr": "https://habr.com/ru/users/Dakirchik/"}
-    items = [Item("github", "GitHub"), Item("habr", T("Habr", "Хабр")), Item("back", T("Back", "Назад"))]
+    urls = {"site": "https://dakir.tech/", "telegram": "https://t.me/dakirtech"}
+    items = [Item("site", T("Website", "Сайт")), Item("telegram", "Telegram"), Item("back", T("Back", "Назад"))]
     result = select(t, items, title=T("Aleksey Fomin · @Dakirchik", "Алексей Фомин · @Dakirchik"),
                     crumbs=T("About DAKIR", "О DAKIR"),
                     details=lambda item: dakir_info() + [("", ""), (urls.get(item.key, ""), CYAN)],
