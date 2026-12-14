@@ -24,7 +24,11 @@ In the main menu, press **D** for About DAKIR or **T** to switch themes for this
 
 Sample selection with demo data. Use the arrow keys to move, Enter to confirm and Esc to go back.
 
-**[Device sync](https://github.com/Dakirchik/agent-recall/releases/latest)** · Sync Codex transcripts and continue a conversation in a new branch on another PC. Run **StartRelay.cmd** on Windows or install the cloud extra for the CLI. [Setup guide in Russian](RELAY.ru.md).
+Open **brain → Codex chats across PCs** to select conversations and continue a copy on another PC. Disconnect folders under **Drives and folders**. Run **brainctl uninstall** to remove the program, scheduler and MCP integrations. The database, native Codex sessions and shared copies remain. [Setup and removal (RU)](RELAY.ru.md).
+
+## Updates and removal
+
+Choose **Updates and removal → Check for updates**. Internet access is required. Open the release page to download an update. To remove the installed commands, select **Uninstall** and confirm. Personal data and shared copies remain. The command-line alternative is brainctl uninstall.
 
 ## Why
 
@@ -316,7 +320,7 @@ Found a security problem? Please report it privately — see [SECURITY.md](SECUR
 languages, then read what they find. BM25 over SQLite is instant, free and transparent. If you ever need
 semantic search, [sqlite-vec](https://github.com/asg017/sqlite-vec) fits into the same file.
 
-**What leaves my computer?** The index stays local by default. The optional GitHub collector calls the GitHub API. Applying device sync writes encrypted transcripts to your chosen storage and can push them to a Git remote. Messages can contain sensitive text. Review the selected threads first.
+**What leaves my computer?** The index stays local by default. The optional GitHub collector calls the GitHub API. Applying device sync writes plain text transcripts to your chosen storage and can push them to a Git remote. Messages can contain sensitive text. Review the selected threads first.
 
 **Will it slow my machine down?** A sync reads only what was appended since the last run, so after the
 first one it usually takes a few seconds (GitHub, if enabled, adds a few API calls).
@@ -381,6 +385,10 @@ The terminal UI engine (`tui.py`) is shared with [skillpantry](https://github.co
 [DAKIR artwork terms](NOTICE.txt)
 
 ---
+
+## Device sync and removal
+
+Open **brain → Codex chats across PCs** to select conversations and continue a copy on another PC. Disconnect folders under **Drives and folders**. Run **brainctl uninstall** to remove the program, scheduler and MCP integrations. The database, native Codex sessions and shared copies remain. Shared files are unencrypted. Only use trusted storage. Earlier encrypted archives remain separate.
 
 ## About DAKIR
 

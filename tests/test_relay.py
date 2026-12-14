@@ -1,13 +1,10 @@
 from pathlib import Path
 import os, subprocess, json, shutil, uuid
 import pytest
-pytest.importorskip("cryptography")
 from agent_recall.cli import main as brain
 
 @pytest.fixture(autouse=True)
 def setup(tmp_path,monkeypatch):
-    monkeypatch.setenv("DAKIR_RELAY_PASSWORD","temporarytest012345")
-    monkeypatch.setenv("SKILLPANTRY_HOME",str(tmp_path/"pantry"))
     for name in "a b disk usb".split():
         (tmp_path/name).mkdir()
 

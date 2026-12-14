@@ -1,5 +1,5 @@
-Sync selected or all indexed Codex text conversations across devices. Continue a transcript in a new local Codex branch with a selected project directory. Tool results, account files, attachments and running processes are excluded. Review transcripts for sensitive content before syncing.
+Choose Codex conversations to transfer and continue a copy on another PC. Check for updates on demand with internet access and confirm before uninstalling.
 
-Extract **agent-recall-0.6.0.zip** and run **StartRelay.cmd** on Windows with Python 3.11+. For the CLI, install the cloud extra with `python -m pip install ".[cloud]"`. Preview the plan before applying changes.
+Open **brain → Codex chats across PCs** to select conversations and continue a copy on another PC. Disconnect folders under **Drives and folders**. Run **brainctl uninstall** to remove the program, scheduler and MCP integrations. The database, native Codex sessions and shared copies remain. Files are stored without encryption. Use trusted folders only. Older encrypted archives remain separate.
 
-[Setup guide (RU)](https://github.com/Dakirchik/agent-recall/blob/v0.6.0/RELAY.ru.md) · Built by [DAKIR](https://github.com/Dakirchik)
+Built by [DAKIR](https://github.com/Dakirchik)

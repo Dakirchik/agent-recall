@@ -1,27 +1,70 @@
-import importlib.util
-import pytest
-pytest.importorskip('cryptography')
-from pathlib import Path
+import io
+from agent_recall import device_menu as menu
+from agent_recall.tui import Term,strip_ansi
 
 
-def test_standalone_launcher(tmp_path, monkeypatch, capsys):
-    file = Path(__file__).resolve().parents[1] / "StartRelay.py"
-    spec = importlib.util.spec_from_file_location("launcher", file)
-    app = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(app)
-    assert app.CONFIG.name == "agent-recall.json"
-    app.CONFIG = tmp_path / "settings.json"
-    store = tmp_path / "store"
-    store.mkdir()
-    monkeypatch.setenv("DAKIR_RELAY_PASSWORD", "test-local-passphrase")
-    monkeypatch.setenv("AGENT_RECALL_HOME", str(tmp_path / "brain"))
-    monkeypatch.setenv("SKILLPANTRY_HOME", str(tmp_path / "skills"))
-    monkeypatch.setenv("BRAIN_CONFIG", str(tmp_path / "test.toml"))
-    (tmp_path / "test.toml").write_text('db_path="' + (tmp_path / "db/brain.db").as_posix() + '"\n[codex]\ndirs=[]\n', encoding="utf-8")
-    answers = iter(["1", str(store), "-", "main", "t", "1", "1", "", "1", "0"])
-    (tmp_path / "vault").mkdir()
-    monkeypatch.setattr("builtins.input", lambda label: next(answers))
-    app.start()
-    text = capsys.readouterr().out
-    assert "Agent Recall" in text and "Готово" in text
-    assert not list(store.iterdir())
+def test_native_menu(tmp_path,monkeypatch):
+    cfg=tmp_path/"settings.json"
+    monkeypatch.setattr(menu,"CONFIG",cfg)
+    monkeypatch.setattr(menu.Path,"home",lambda:tmp_path)
+    disk=tmp_path/"disk"
+    disk.mkdir()
+    keys=["enter","enter",*str(disk),"enter","esc"]
+    term=Term(keys=keys,out=io.StringIO(),size=(112,35))
+    menu.screen(term,None)
+    assert menu.folders(menu.json.loads(cfg.read_bytes()))==[str(disk.resolve())]
+    assert "disk" in strip_ansi(term.out.getvalue())
+
+
+def test_menu_from_home(tmp_path,monkeypatch):
+    from agent_recall import app
+    calls=[]
+    monkeypatch.setattr(menu,"screen",lambda t,c:calls.append(1))
+    term=Term(keys=["down"]*5+["enter","q"],out=io.StringIO(),size=(112,35))
+    from agent_recall.config import load_config
+    cfg=load_config(tmp_path/"none.toml")
+    cfg["db_path"]=str(tmp_path/"test.db")
+    from agent_recall import db
+    db.connect(tmp_path/"test.db").close()
+    app.App(cfg,term).run()
+    assert calls==[1]
+
+
+
+def test_choose_one_chat(tmp_path,monkeypatch):
+    from agent_recall.config import load_config
+    from agent_recall import db
+    cfg=load_config(tmp_path/"none.toml")
+    cfg["db_path"]=str(tmp_path/"data"/"brain.db")
+    cfg["codex"]["dirs"]=[]
+    conn=db.connect(cfg["db_path"])
+    for tid in ("alpha","beta"):
+        db.upsert_items(conn,[dict(id="codex:"+tid+":1",thread_id=tid,source="codex",
+            kind="message",body="Example "+tid,author="user",created_at="2026-01-01T10:00:00Z")])
+    conn.commit()
+    conn.close()
+    disk=tmp_path/"disk"
+    disk.mkdir()
+    monkeypatch.setattr(menu,"CONFIG",tmp_path/"prefs"/"settings.json")
+    keys=["enter","enter","down","enter","enter"]
+    term=Term(keys=keys,out=io.StringIO(),size=(112,35))
+    menu.action(term,cfg,"pick",{"root":str(disk)})
+    copies=list((disk/"DAKIR-Relay/v2/codex/main/files").iterdir())
+    assert len(copies)==1
+    assert "Example" in copies[0].read_text(encoding="utf-8")
+
+
+def test_confirm_removal(monkeypatch):
+    from agent_recall import maintenance as m
+    calls=[]
+    monkeypatch.setattr(m,"remove",lambda: calls.append(1))
+    for keys,expected in [(["enter","esc"],False),(["down","enter"],True)]:
+        term=Term(keys=["down","down","enter"]+keys,out=io.StringIO(),size=(112,35))
+        assert m.menu(term) is expected
+        assert bool(calls) is expected
+
+
+def test_version_check(monkeypatch):
+    from agent_recall import maintenance as m
+    monkeypatch.setattr(m.urllib.request,"urlopen",lambda *a,**kw:io.BytesIO(b'{"tag_name":"v9.10.0"}'))
+    assert m.latest()==("9.10.0",True)

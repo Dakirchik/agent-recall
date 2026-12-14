@@ -1,5 +1,4 @@
-"""DAKIR Relay. Authenticated immutable objects, revision graph per logical path."""
-import getpass
+"""Plain files with per-device ancestry and conflict detection."""
 import hashlib
 import json
 import os
@@ -9,7 +8,6 @@ import sys
 import tempfile
 import time
 import uuid
-from collections import defaultdict
 from pathlib import Path
 
 
@@ -138,167 +136,136 @@ def locations(a, root):
     return online, len(online)==len(roots)
 
 
-class Archive:
-    def __init__(self, folders, rel, password, local, complete, apply):
-        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-        self.folders, self.rel, self.objects = folders, rel, {}
-        for folder in folders:
-            for ext in ("salt","idx","bin"):
-                for path in folder.glob("*."+ext):
-                    if not re.fullmatch("[0-9a-f]{32}", path.stem):
-                        raise ValueError(f"Неизвестный объект {path}")
-                    checked(folder, path.name)
-                    old = self.objects.setdefault(path.name, path)
-                    if old != path and old.read_bytes()!=path.read_bytes():
-                        raise ValueError(f"Разные данные для {path.name}")
-        salts = [p.stem for p in self.objects.values() if p.suffix==".salt"]
-        if len(salts)>1:
-            raise ValueError("Независимые архивы. Разведите их по разным каналам.")
-        if not salts and (self.objects or not complete or list(local.glob("*.json"))):
-            raise ValueError("Для первого запуска подключите все папки. Для повтора нужен исходный архив.")
-        salt = salts[0] if salts else os.urandom(16).hex()
-        self.base = local/(salt+".json")
-        if list(local.glob("*.json")) and not self.base.exists():
-            raise ValueError("Канал связан с другим архивом. Проверьте носитель.")
-        key = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**15, r=8, p=2, dklen=32, maxmem=128*1024**2)
-        self.aes = AESGCM(key)
-        if salts:
-            self.read(salt+".salt")
-        elif apply:
-            self.write(salt+".salt", b"DAKIR")
-
-    def read(self, name):
-        from cryptography.exceptions import InvalidTag
-        if name not in self.objects:
-            raise ValueError(f"Не загружен объект {name}")
-        data = self.objects[name].read_bytes()
-        try:
-            return self.aes.decrypt(data[:12], data[12:], (self.rel+"/"+name).encode())
-        except InvalidTag:
-            raise ValueError("Неверная парольная фраза или повреждённый архив") from None
-
-    def write(self, name, data):
-        nonce = os.urandom(12)
-        blob = nonce+self.aes.encrypt(nonce, data, (self.rel+"/"+name).encode())
-        for folder in self.folders:
-            atomic(folder/name, blob)
-        self.objects[name] = self.folders[0]/name
-
-    def replicate(self, apply):
-        for folder in self.folders:
-            missing = [k for k in self.objects if not (folder/k).exists()]
-            if missing:
-                print(f"Дослать {len(missing)} объектов → {folder}")
-            if apply:
-                for k in sorted(missing, key=lambda x:x.endswith(".idx")):
-                    self.read(k)
-                    atomic(folder/k, self.objects[k].read_bytes())
-
-    def history(self):
-        versions, parents = defaultdict(dict), defaultdict(set)
-        for obj in self.objects:
-            if obj.endswith(".idx"):
-                for name, rev, old, sha in json.loads(self.read(obj)):
-                    if not safe(name) or not re.fullmatch("[0-9a-f]{32}",rev) or rev+".bin" not in self.objects:
-                        raise ValueError("Неполный архив. Дождитесь загрузки всех файлов.")
-                    versions[name][rev] = sha
-                    parents[name].update(old)
-        return versions, parents
+def load_index(file):
+    if not file.exists():
+        return {}
+    index = json.loads(file.read_bytes())
+    if not isinstance(index, dict):
+        raise ValueError(f"Повреждён список версий {file}")
+    for name, row in index.items():
+        if (not safe(name) or not isinstance(row, list) or len(row) < 2
+                or not re.fullmatch("[0-9a-f]{64}", str(row[0]))
+                or not all(isinstance(x, str) and re.fullmatch("[0-9a-f]{32}", x) for x in row[1:])):
+            raise ValueError(f"Некорректная запись в {file}")
+    return index
 
 
-def exchange(a, source, kind, password):
-    online, complete = locations(a, source.root)
-    rel = f"DAKIR-Relay/v1/{kind}/{a.channel}"
+def revision(sha, old):
+    if not sha:
+        return None
+    if old and old[0] == sha:
+        return old
+    # Stable identity for an edit until the next successful exchange.
+    parent = old[1:] if old else []
+    return [sha, digest((sha+"".join(parent)).encode())[:32], *parent]
+
+
+def exchange(a, source, kind):
+    online, _ = locations(a, source.root)
+    rel = f"DAKIR-Relay/v2/{kind}/{a.channel}"
     folders = [checked(r, rel) for r in online]
-    local = a.state.expanduser().resolve()/kind/a.channel/digest(str(source.root).encode())[:16]
-    print(kind, *folders, "запись" if a.apply else "план", sep=" · ")
-    archive = Archive(folders, rel, password, local, complete, a.apply)
-    previous = json.loads(archive.base.read_bytes()) if archive.base.exists() else {}
-    versions, parents = archive.history()
-    current = dict(source.scan())
-    names = sorted(set(current) | {k for k in versions if source.allowed(k)})
+    local = a.state.expanduser().resolve()/"v2"/kind/a.channel/digest(str(source.root).encode())[:16]
+    print("Синхронизация" if a.apply else "Пробный запуск", *folders, sep="\n  ")
+    stores = [source]+[Files(checked(f,"files"),source.allowed) for f in folders]
+    paths = [local/"index.json"]+[checked(f,"index.json") for f in folders]
+    indexes = [load_index(p) for p in paths]
+    scanned = [dict(s.scan()) for s in stores]
+    changes = [dict() for _ in stores]
+    names = sorted(set().union(*scanned))
     if len({k.casefold() for k in names}) != len(names):
         raise ValueError("Есть пути, отличающиеся только регистром")
-    batch, downloads, conflicts = [], [], []
+    conflicts, upload, download, copies = 0, 0, 0, 0
+    run_id = uuid.uuid4().hex
     for name in names:
-        here, before = current.get(name), previous.get(name)
-        heads = sorted(versions[name].keys() - parents[name])
-        hashes = {versions[name][h] for h in heads}
-        if parents[name] - versions[name].keys() or (before and before not in versions[name].values()):
-            raise ValueError("Неполная история. Подключите актуальное хранилище.")
-        if hashes == {here}:
-            previous[name] = here
-        elif here is None and before:
-            print("Удалено локально, пропуск", name)
-        elif here and (not heads or hashes == {before} or name in a.keep_local):
-            print("Отправить", name)
-            batch.append([name, uuid.uuid4().hex, heads, here])
-        elif len(hashes) == 1 and (here is None or here == before):
-            print("Получить", name)
-            downloads.append((name, heads[0], here))
+        label = source.label(name) if hasattr(source, "label") else name
+        rows = [revision(scan.get(name), idx.get(name)) for scan,idx in zip(scanned,indexes)]
+        active = [r for r in rows if r]
+        ancestors = {rev for row in active for rev in row[2:]}
+        heads = [r for r in active if r[1] not in ancestors]
+        if not heads:
+            raise ValueError("Повреждена история версий")
+        different = len({r[0] for r in heads}) > 1
+        if different and not (name in a.keep_local and rows[0]):
+            print("Конфликт · обе версии сохранены",label)
+            conflicts += 1
+            if a.apply:
+                for i,row in enumerate(rows):
+                    if i and row:
+                        content = stores[i].read(name)
+                        if content is not None and digest(content)==row[0]:
+                            atomic(checked(local/"conflicts"/run_id/str(i),name),content)
+            continue
+        winner = rows[0] if different else heads[0]
+        if len({r[1] for r in heads}) > 1:
+            parents = sorted({rev for r in active for rev in r[1:]})
+            merged = revision(winner[0],["",*parents])
         else:
-            print("Конфликт", name, *heads)
-            conflicts.append((name,heads))
-    print(f"Отправить {len(batch)} · получить {len(downloads)} · конфликтов {len(conflicts)}")
-    archive.replicate(a.apply)
+            merged = winner
+        origin = rows.index(winner)
+        # A local deletion is never propagated or silently undone.
+        recipients = [i for i,row in enumerate(rows)
+                      if (row is None or row[0]!=winner[0])
+                      and not (i==0 and row is None and name in indexes[0])]
+        if 0 in recipients:
+            print("Получить на ПК",label)
+            download += 1
+        if any(i for i in recipients):
+            if origin==0:
+                print("Отправить с ПК",label)
+                upload += 1
+            else:
+                print("Обновить копии",label)
+                copies += 1
+        if not a.apply:
+            continue
+        if recipients:
+            data = stores[origin].read(name)
+            if data is None or digest(data)!=winner[0]:
+                raise ValueError(f"Файл изменился. Повторите обмен. {name}")
+            for i in recipients:
+                old = stores[i].read(name)
+                if (digest(old) if old is not None else None)!=scanned[i].get(name):
+                    raise ValueError(f"Файл изменился. Повторите обмен. {name}")
+                if old is not None:
+                    atomic(checked(local/"backups"/run_id/str(i),name),old)
+                stores[i].put(name,data)
+        for i,row in enumerate(rows):
+            if (row or i in recipients) and indexes[i].get(name)!=merged:
+                changes[i][name]=merged
+    print(f"Отправить {upload} · получить {download} · обновить на дисках {copies} · конфликтов {conflicts}")
     if not a.apply:
-        return len(conflicts)
-    for name, heads in conflicts:
-        for h in heads:
-            atomic(checked(local/"conflicts"/h, name), archive.read(h+".bin"))
+        return conflicts
+    for p,idx,updates in zip(paths,indexes,changes):
+        if updates:
+            if load_index(p)!=idx:
+                raise ValueError(f"Параллельное изменение {p}. Повторите обмен.")
+            atomic(p,json.dumps({**idx,**updates},sort_keys=True,ensure_ascii=False).encode())
     if conflicts:
-        print("Копии для сравнения", local/"conflicts")
-    for name, h, here in downloads:
-        if digest(archive.read(h+".bin")) != versions[name][h]:
-            raise ValueError("Ошибка проверки файла")
-    for name, rev, _, sha in batch:
-        data = source.read(name)
-        if data is None or digest(data) != sha:
-            raise ValueError(f"Файл изменился {name}")
-        archive.write(rev+".bin", data)
-        previous[name] = sha
-    if batch:
-        archive.write(uuid.uuid4().hex+".idx", json.dumps(batch).encode())
-    for name, h, here in downloads:
-        data = archive.read(h+".bin")
-        old = source.read(name)
-        if (digest(old) if old is not None else None) != here:
-            raise ValueError(f"Файл изменился {name}")
-        if old is not None:
-            atomic(checked(local/"backups"/h, name), old)
-        source.put(name, data)
-        previous[name] = versions[name][h]
-    atomic(archive.base, json.dumps(previous).encode())
+        print("Копии для сравнения",local/"conflicts"/run_id)
     if a.git and a.git.expanduser().resolve() in online:
         repo = online[0]
-        attributes = folders[0]/".gitattributes"
-        if not attributes.exists():
-            atomic(attributes, b"*.bin binary\n*.idx binary\n*.salt binary\n")
-        git(repo, "add", "--", rel)
-        if git(repo, "diff", "--cached", "--name-only", "--", rel):
-            git(repo, "commit", "-m", "DAKIR encrypted sync", "--", rel)
-        if git(repo, "rev-list", "--count", "@{u}..HEAD") != "0":
-            git(repo, "push", "origin", "HEAD")
-    return len(conflicts)
+        if folders[0].exists():
+            attributes = checked(folders[0],".gitattributes")
+            if not attributes.exists():
+                atomic(attributes,b"* -text\n")
+            git(repo,"add","--",rel)
+            if git(repo,"diff","--cached","--name-only","--",rel):
+                git(repo,"commit","-m","DAKIR device sync","--",rel)
+        if git(repo,"rev-list","--count","@{u}..HEAD")!="0":
+            git(repo,"push","origin","HEAD")
+    return conflicts
 
 
 def run(a, cycle):
     try:
         if a.watch is not None and (a.watch < 30 or not a.apply or a.keep_local):
             raise ValueError("--watch требует --apply, минимум 30 с, без --keep-local")
-        password = os.environ.get("DAKIR_RELAY_PASSWORD") or getpass.getpass("Парольная фраза (от 12 символов): ")
-        if len(password) < 12:
-            raise ValueError("Слишком короткая парольная фраза")
-        if a.apply and not os.environ.get("DAKIR_RELAY_PASSWORD") and getpass.getpass("Повторите парольную фразу: ") != password:
-            raise ValueError("Пароли не совпадают")
+        print("Обычные файлы без шифрования. Используйте только доверенные папки.")
         while True:
-            result = cycle(password)
+            result = cycle()
             if result or not a.watch:
                 return 1 if result else 0
             time.sleep(a.watch)
-    except ImportError as e:
-        print(e, "Установите cryptography через python -m pip install cryptography", file=sys.stderr)
-        return 2
     except (OSError, ValueError, EOFError, RuntimeError, subprocess.SubprocessError) as e:
         print("Ошибка", e, file=sys.stderr)
         return 2

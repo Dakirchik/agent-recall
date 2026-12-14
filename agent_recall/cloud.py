@@ -49,8 +49,16 @@ class Chats:
             if name and self.allowed(name) and (data := self.read(name)):
                 yield name, relay.digest(data)
 
+    def label(self, name):
+        row = self.conn.execute("SELECT body FROM items WHERE source='codex' AND kind='message' AND thread_id=? ORDER BY created_at,rid LIMIT 1",(name,)).fetchone()
+        return (" ".join(row[0].split())[:75]+" · "+name[:8]) if row and row[0] else name
+
     def put(self, name, data):
         rows = json.loads(data)
+        if not isinstance(rows,list) or not rows or any(not isinstance(r,dict) or
+                not {"author","id","body","created_at","cwd"}.issubset(r) or
+                not isinstance(r["id"],str) for r in rows):
+            raise ValueError(f"Не удалось прочитать диалог {name}")
         existing = self.rows(name)
         if rows[:len(existing)] != existing:
             raise ValueError(f"Ветка {name} разошлась. Локальные сообщения сохранены.")
@@ -103,7 +111,7 @@ def open_chat(a, chats):
 def command(cfg, a):
     path = expand(cfg["db_path"]).resolve()
 
-    def cycle(password):
+    def cycle():
         path.parent.mkdir(parents=True, exist_ok=True)
         with Lock(path.with_name("brain.lock")) as lock:
             if not lock.acquired:
@@ -119,13 +127,13 @@ def command(cfg, a):
                         rows = chats.rows(name)
                         print(name, rows[-1]["created_at"], " ".join(rows[0]["body"].split())[:90])
                     return
-                result = relay.exchange(a, chats, "codex", password)
+                result = relay.exchange(a, chats, "codex")
                 if a.apply:
                     assign_projects(conn, cfg)
                 return result
     if a.list or a.open:
         try:
-            return cycle(None)
+            return cycle()
         except (ValueError, RuntimeError, OSError) as exc:
             print("Ошибка", exc)
             return 2

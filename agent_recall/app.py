@@ -155,6 +155,7 @@ class App:
             Item("projects", T("Projects", "Проекты"), str(n_projects) if conn else "", DIM, disabled=dis),
             Item("#data", T("Data", "Данные"), header=True),
             Item("sync", T("Sync now", "Синхронизировать"), last_sync, DIM),
+            Item("devices", T("Codex chats across PCs", "Чаты Codex между ПК")),
             Item("import", T("Import a chat export (Claude app, ChatGPT)…", "Импорт экспорта чатов (Claude, ChatGPT)…")),
             Item("#setup", T("Setup", "Настройка"), header=True),
             Item("auto_sync", T("Auto-sync", "Автосинхронизация")),
@@ -162,6 +163,7 @@ class App:
             Item("status", T("Status and paths", "Состояние и пути")),
             Item("language", T("Language: English", "Язык: русский")),
             Item("help", T("Help", "Помощь")),
+            Item("maintenance", T("Updates and removal","Обновление и удаление")),
             Item("dakir", T("About DAKIR", "О DAKIR")),
             Item("quit", T("Quit", "Выход")),
         ]
@@ -178,6 +180,7 @@ class App:
             "projects": [(T("Project timelines and project handoffs.", "Таймлайны проектов и handoff по проекту."), ""), ("", ""),
                          (T("Projects are rules in config.toml: working folder, repo, note path, tags, Jira keys.",
                             "Проекты — это правила в config.toml: рабочая папка, репозиторий, путь заметки, теги, ключи Jira."), DIM)],
+            "devices": [(T("Choose chats to transfer or continue in Codex on this PC.", "Выберите чаты для обмена или продолжите диалог в Codex на этом ПК."), "")],
             "sync": [(T("Pull new data from all sources right now.", "Забрать новые данные из всех источников прямо сейчас."), ""), ("", ""),
                      (T("Optional scheduling is available under Auto-sync.", "Расписание можно включить в разделе «Автосинхронизация»."), DIM)],
             "import": [(T("Add a Claude or ChatGPT export to shared memory, or transfer Claude chats into Codex history.",
@@ -197,6 +200,7 @@ class App:
                         "Как найти и самостоятельно проверить задачу автосинхронизации в Windows, macOS или Linux."), ""),
                      (T("Includes expected results when enabled and after removal, plus checks for older installations.",
                         "Ожидаемые результаты при включении и после удаления, а также проверка старых установок."), DIM)],
+            "maintenance": [(T("Checking for updates requires internet.","Для проверки обновлений нужен интернет."), DIM)],
             "dakir": dakir_info(),
             "quit": [],
         }
@@ -518,6 +522,12 @@ class App:
         lines += [""] * (rows - 1 - len(lines)) + [footer(T("Working…", "Работаю…"), cols)]
         self.t.draw(lines)
 
+    def screen_devices(self) -> None:
+        from .device_menu import screen
+        screen(self.t, self.cfg)
+        self._titles.clear()
+        self._session_info.clear()
+
     def screen_sync(self) -> None:
         from .sync import run_sync
         self.busy(T("Syncing… the first run can take a few minutes", "Синхронизация… первый раз может занять несколько минут"))
@@ -758,6 +768,11 @@ class App:
             return root
 
     # -- setup ----------------------------------------------------------------------------------------
+    def screen_maintenance(self) -> None:
+        from .maintenance import menu
+        if menu(self.t):
+            raise Quit
+
     def screen_dakir(self) -> None:
         dakir_profiles(self.t)
 

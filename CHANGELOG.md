@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+Choose Codex conversations to transfer and continue a copy on another PC. Check for updates on demand with internet access and confirm before uninstalling.
+
+Open **brain → Codex chats across PCs** to select conversations and continue a copy on another PC. Disconnect folders under **Drives and folders**. Run **brainctl uninstall** to remove the program, scheduler and MCP integrations. The database, native Codex sessions and shared copies remain. Files are stored without encryption. Use trusted folders only. Older encrypted archives remain separate.
+
 ## 0.6.0 — Encrypted Codex history across devices
 
 Sync selected or all indexed Codex text conversations across devices. Continue a transcript in a new local Codex branch with a selected project directory. Tool results, credentials, attachments and running processes are excluded.

@@ -102,7 +102,7 @@ def test_agents_toggle(filled, monkeypatch):
     calls = []
     monkeypatch.setattr(integrations, "state", lambda a: state[a])
     monkeypatch.setitem(integrations.ADD, "claude", lambda py: calls.append("add") or "Claude Code: connected")
-    keys = ["down"] * 7 + ["enter", "enter", "esc", "esc", "q"]
+    keys = ["down"] * 8 + ["enter", "enter", "esc", "esc", "q"]
     run(filled, keys)
     assert calls == ["add"]
 
@@ -121,7 +121,7 @@ def test_auto_sync_enable_and_remove(filled, monkeypatch):
     monkeypatch.setattr(scheduler.Scheduler, "enable", enable)
     monkeypatch.setattr(scheduler.Scheduler, "disable", disable)
     # Home → Auto-sync → Enable → replace interval → message → Disable → message → back.
-    keys = ["down"] * 6 + ["enter", "enter", "delete"] + list("30") + [
+    keys = ["down"] * 7 + ["enter", "enter", "delete"] + list("30") + [
         "enter", "esc", "down", "enter", "esc", "esc", "q"]
     t = run(filled, keys)
     assert calls == [("enable", 30), ("disable",)]
@@ -135,7 +135,7 @@ def test_auto_sync_error_does_not_crash_ui(filled, monkeypatch):
     def unavailable(self):
         raise scheduler.ScheduleError("permission denied")
     monkeypatch.setattr(scheduler.Scheduler, "status", unavailable)
-    t = run(filled, ["down"] * 6 + ["enter", "esc", "q"])
+    t = run(filled, ["down"] * 7 + ["enter", "esc", "q"])
     assert "permission denied" in "".join(frames(t))
 
 
@@ -151,7 +151,7 @@ def test_scheduler_help_from_home_is_read_only_and_selects_current_os(env, monke
     monkeypatch.setattr(scheduler.Scheduler, "enable", lambda *args: pytest.fail("Help must not enable tasks"))
     monkeypatch.setattr(scheduler.Scheduler, "disable", lambda *args: pytest.fail("Help must not disable tasks"))
     # Home → Help → the already selected current OS → read all pages → back to Home.
-    keys = ["down"] * 10 + ["enter", "enter"] + ["pgdn"] * 8 + ["esc", "esc", "q"]
+    keys = ["down"] * 11 + ["enter", "enter"] + ["pgdn"] * 8 + ["esc", "esc", "q"]
     t = term(keys, size=(80, 24))
     appmod.App(env.config(), t).run()
     text = "".join(frames(t))
@@ -164,7 +164,7 @@ def test_scheduler_help_from_home_is_read_only_and_selects_current_os(env, monke
 def test_scheduler_help_can_show_another_os(env, monkeypatch):
     from agent_recall import scheduler_help
     monkeypatch.setattr(scheduler_help, "current_os", lambda: "windows")
-    t = term(["down"] * 10 + ["enter", "down", "enter", "esc", "esc", "q"])
+    t = term(["down"] * 11 + ["enter", "down", "enter", "esc", "esc", "q"])
     appmod.App(env.config(), t).run()
     text = "".join(frames(t))
     assert "Check the scheduler: macOS" in text
@@ -176,7 +176,7 @@ def test_scheduler_help_from_auto_sync_does_not_change_schedule(env, monkeypatch
     monkeypatch.setattr(scheduler.Scheduler, "status", lambda self: scheduler.State("test"))
     monkeypatch.setattr(scheduler.Scheduler, "enable", lambda *args: pytest.fail("Unexpected enable"))
     monkeypatch.setattr(scheduler.Scheduler, "disable", lambda *args: pytest.fail("Unexpected disable"))
-    keys = ["down"] * 6 + ["enter", "down", "down", "enter", "enter", "esc", "esc", "esc", "q"]
+    keys = ["down"] * 7 + ["enter", "down", "down", "enter", "enter", "esc", "esc", "esc", "q"]
     t = run(env, keys)
     text = "".join(frames(t))
     assert "Check the scheduler:" in text
@@ -184,7 +184,7 @@ def test_scheduler_help_from_auto_sync_does_not_change_schedule(env, monkeypatch
 
 
 def test_language_switch_writes_config(filled):
-    keys = ["down"] * 9 + ["enter", "down", "enter", "q"]
+    keys = ["down"] * 10 + ["enter", "down", "enter", "q"]
     t = run(filled, keys)
     cfg_text = (filled.root / "config.toml").read_text(encoding="utf-8")
     assert 'language = "ru"' in cfg_text and "Сессии" in frames(t)[-1]
@@ -216,7 +216,7 @@ def export_file(env):
 def test_import_guides_are_available_before_choosing_a_file(env, language, provider, steps, link):
     from agent_recall.i18n import set_lang
     set_lang(language)
-    keys = ["down"] * 5 + ["enter"] + ["down"] * (2 if provider == "claude" else 3) + ["enter", "enter", "esc", "q"]
+    keys = ["down"] * 6 + ["enter"] + ["down"] * (2 if provider == "claude" else 3) + ["enter", "enter", "esc", "q"]
     t = term(keys, size=(80, 24))
     appmod.App(env.config(), t).run()
     text = "".join(frames(t))
@@ -226,7 +226,7 @@ def test_import_guides_are_available_before_choosing_a_file(env, language, provi
 
 def test_import_memory_still_populates_sessions_and_search(env):
     path = export_file(env)
-    keys = ["down"] * 5 + ["enter", "enter"] + list(str(path)) + ["enter", "enter", "esc", "q"]
+    keys = ["down"] * 6 + ["enter", "enter"] + list(str(path)) + ["enter", "enter", "esc", "q"]
     t = run(env, keys)
     assert "They are now in Sessions and Search" in "".join(frames(t))
     with env.conn() as conn:
@@ -238,7 +238,7 @@ def test_codex_import_preview_can_be_cancelled(env, monkeypatch):
     path = export_file(env)
     monkeypatch.setattr(environment, "detect_codex", lambda: env.root / "codex.exe")
     monkeypatch.setattr(codex_bridge, "install", lambda *args: pytest.fail("Cancelled import must not touch Codex"))
-    keys = ["down"] * 5 + ["enter", "down", "enter"] + list(str(path)) + ["enter", "enter", "esc", "esc", "q"]
+    keys = ["down"] * 6 + ["enter", "down", "enter"] + list(str(path)) + ["enter", "enter", "esc", "esc", "q"]
     t = run(env, keys)
     preview = next(f for f in frames(t) if "Chats: 1" in f)
     text = " ".join(" ".join(line.split("│", 1)[-1] for line in preview.splitlines()).split())
@@ -269,7 +269,7 @@ def test_codex_import_detects_paths_and_checks_result(env, monkeypatch, custom_f
 
     monkeypatch.setattr(codex_bridge, "install", install)
     monkeypatch.setattr(codex_bridge, "verify", verify)
-    keys = ["down"] * 5 + ["enter", "down", "enter"] + list(str(path)) + ["enter"]
+    keys = ["down"] * 6 + ["enter", "down", "enter"] + list(str(path)) + ["enter"]
     if custom_folder:
         keys += ["delete"] + list(str(archive_root))
     keys += ["enter", "enter", "enter", "esc", "q"]
@@ -289,7 +289,7 @@ def test_cancel_archive_folder_does_not_prepare_or_import(env, monkeypatch):
     path = export_file(env)
     monkeypatch.setattr(environment, "detect_codex", lambda: env.root / "codex.exe")
     monkeypatch.setattr(codex_bridge, "prepare_cached", lambda *args: pytest.fail("Cancelled folder choice must not write an archive"))
-    keys = ["down"] * 5 + ["enter", "down", "enter"] + list(str(path)) + ["enter", "esc", "esc", "q"]
+    keys = ["down"] * 6 + ["enter", "down", "enter"] + list(str(path)) + ["enter", "esc", "esc", "q"]
     text = "".join(frames(run(env, keys)))
     assert "Save the import archive" in text
     assert not (env.data / "imports").exists()
@@ -299,7 +299,7 @@ def test_archive_folder_rejects_a_file_and_allows_retry(env, monkeypatch):
     from agent_recall import environment
     path = export_file(env)
     monkeypatch.setattr(environment, "detect_codex", lambda: env.root / "codex.exe")
-    keys = ["down"] * 5 + ["enter", "down", "enter"] + list(str(path)) + ["enter", "delete"]
+    keys = ["down"] * 6 + ["enter", "down", "enter"] + list(str(path)) + ["enter", "delete"]
     keys += list(str(path)) + ["enter", "enter", "enter", "esc", "esc", "q"]
     text = "".join(frames(run(env, keys)))
     assert "This path is a file" in text
@@ -308,7 +308,7 @@ def test_archive_folder_rejects_a_file_and_allows_retry(env, monkeypatch):
 
 def test_import_missing_file_allows_retry(env):
     path = export_file(env)
-    keys = ["down"] * 5 + ["enter", "enter"] + list(str(env.root / "missing.zip")) + ["enter", "enter"]
+    keys = ["down"] * 6 + ["enter", "enter"] + list(str(env.root / "missing.zip")) + ["enter", "enter"]
     keys += list(str(path)) + ["enter", "enter", "esc", "q"]
     text = "".join(frames(run(env, keys)))
     assert "Not found" in text and "Import finished" in text
@@ -401,7 +401,7 @@ def test_wrong_export_file_can_be_corrected_without_leaving_the_wizard(env):
     wrong = env.root / "projects-000.zip"
     with zipfile.ZipFile(wrong, "w") as z:
         z.writestr("projects/example.json", "{}")
-    keys = ["down"] * 5 + ["enter", "enter"] + list(str(wrong)) + ["enter", "enter"]
+    keys = ["down"] * 6 + ["enter", "enter"] + list(str(wrong)) + ["enter", "enter"]
     keys += list(str(good)) + ["enter", "enter", "esc", "q"]
     text = "".join(frames(run(env, keys)))
     assert "Other ZIPs do not contain chats" in text and "Import finished" in text
