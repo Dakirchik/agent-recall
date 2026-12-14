@@ -1,7 +1,5 @@
 ![DAKIR · agent-recall](docs/dakir.svg)
 
-**Optional device sync** · Run StartRelay.cmd or install the cloud extra for encrypted sync. [Guide in Russian](RELAY.ru.md).
-
 # agent-recall
 
 **English** · [Русский](README.ru.md)
@@ -26,6 +24,8 @@ In the main menu, press **D** for About DAKIR or **T** to switch themes for this
 
 Sample selection with demo data. Use the arrow keys to move, Enter to confirm and Esc to go back.
 
+**[Device sync](https://github.com/Dakirchik/agent-recall/releases/latest)** · Sync Codex transcripts and continue a conversation in a new branch on another PC. Run **StartRelay.cmd** on Windows or install the cloud extra for the CLI. [Setup guide in Russian](RELAY.ru.md).
+
 ## Why
 
 Every agent keeps its own history, in its own folder, for a limited time (Claude Code deletes sessions
@@ -37,7 +37,7 @@ explain the context again.
   Gemini — anything.
 - **Agents that remember.** Over MCP, Claude Code, Codex and Cline search your past sessions, notes and
   commits themselves: *"what did we decide about auth last week?"*
-- **Nothing to run, nothing to pay.** No embeddings, no vector database, no server, no cloud. SQLite
+- **Local by default.** No hosted service is required. SQLite
   full-text search in one file you own, with optional background sync.
 
 ## Features
@@ -316,8 +316,7 @@ Found a security problem? Please report it privately — see [SECURITY.md](SECUR
 languages, then read what they find. BM25 over SQLite is instant, free and transparent. If you ever need
 semantic search, [sqlite-vec](https://github.com/asg017/sqlite-vec) fits into the same file.
 
-**Does it send anything anywhere?** No. It reads local files and, if you enable it, the GitHub API with
-your token. Handoffs go to your clipboard; you decide where to paste them.
+**What leaves my computer?** The index stays local by default. The optional GitHub collector calls the GitHub API. Applying device sync writes encrypted transcripts to your chosen storage and can push them to a Git remote. Messages can contain sensitive text. Review the selected threads first.
 
 **Will it slow my machine down?** A sync reads only what was appended since the last run, so after the
 first one it usually takes a few seconds (GitHub, if enabled, adds a few API calls).
@@ -391,4 +390,4 @@ Select **About DAKIR** in the main menu to open a profile in your browser.
 
 **DAKIR — Engineering the Everyday.**
 
-Built by DAKIR · [GitHub](https://github.com/Dakirchik) · [Habr](https://habr.com/ru/users/Dakirchik/)
+Built by [DAKIR](https://github.com/Dakirchik) · [Habr](https://habr.com/ru/users/Dakirchik/)

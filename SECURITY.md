@@ -10,8 +10,7 @@ Please report privately via **Security → Report a vulnerability** on GitHub, n
 
 - secrets (tokens, keys, passwords) that the masking misses and that end up in the database, an
   export or a handoff;
-- anything that sends data off your computer (agent-recall only reads local files and, if you enable
-  it, the GitHub API with your token);
+- unexpected transfers outside configured collectors, exports or explicitly selected sync destinations;
 - the MCP server exposing more than read-only access to the database;
 - the installer or `brain integrate` damaging another tool's config (`.codex/config.toml`, Cline
   settings, shell profiles, crontab) beyond the agent-recall entries.
