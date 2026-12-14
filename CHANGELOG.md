@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0 — Restore Codex chats in batches
+
+Open **brain → Codex chats across PCs → Restore on this PC**. Pick individual chats with Space or restore all. Keep them in Agent Recall or create [Relay] branches when the Codex CLI is available. Review project matches under the current user profile and choose a fallback for missing directories before confirming. Text only. Divergent chats are skipped.
+
 ## 0.7.1
 
 Open the [DAKIR website](https://dakir.tech/) and [Telegram](https://t.me/dakirtech) from About DAKIR. GitHub and Habr profiles are available on the website.

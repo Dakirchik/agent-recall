@@ -53,7 +53,7 @@ class Chats:
         row = self.conn.execute("SELECT body FROM items WHERE source='codex' AND kind='message' AND thread_id=? ORDER BY created_at,rid LIMIT 1",(name,)).fetchone()
         return (" ".join(row[0].split())[:75]+" · "+name[:8]) if row and row[0] else name
 
-    def put(self, name, data):
+    def put(self, name, data, *, commit=True):
         rows = json.loads(data)
         if not isinstance(rows,list) or not rows or any(not isinstance(r,dict) or
                 not {"author","id","body","created_at","cwd"}.issubset(r) or
@@ -73,7 +73,8 @@ class Chats:
         db.upsert_items(self.conn, items)
         if self.read(name) != data:
             raise ValueError("Проверка импортированных сообщений не прошла")
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
 
 
 def open_chat(a, chats):
@@ -86,26 +87,35 @@ def open_chat(a, chats):
     print("Копия диалога", a.open, "· сообщений", len(rows), "→", a.project)
     if not a.apply:
         return
-    tid = str(uuid.uuid5(bridge.NAMESPACE, "relay:"+a.open+relay.digest(data)+str(a.project.resolve())))
-    folder = a.state/"continuations"/tid
+    folder = a.state/"continuations"/thread_id(a.open,data,a.project)
     folder.mkdir(parents=True, exist_ok=True)
+    thread = prepare_thread(folder, a.open, data, a.project)
+    manifest = folder/"manifest.json"
+    relay.atomic(manifest, json.dumps({"threads": [thread]}).encode())
+    a.codex_home.mkdir(parents=True, exist_ok=True)
+    bridge.install(manifest, a.codex, a.codex_home)
+    print(thread["thread_id"], bridge.verify(manifest, a.codex, a.codex_home))
+
+
+def thread_id(name, data, project):
+    return str(uuid.uuid5(bridge.NAMESPACE, "relay:"+name+relay.digest(data)+str(project.resolve())))
+
+
+def prepare_thread(folder, name, data, project):
+    rows = json.loads(data)
+    tid = thread_id(name,data,project)
     date = rows[0]["created_at"]
     conversation = {"created_at": date, "chat_messages": [
         {"sender": "human" if m["author"] == "user" else "assistant",
          "text": m["body"], "created_at": m["created_at"]} for m in rows]}
-    events = bridge.rollout(conversation, a.project, tid)
+    events = bridge.rollout(conversation, project, tid)
     events[0]["payload"]["originator"] = "agent-recall Codex Relay"
     dest = folder/f"rollout-{bridge._date(date):%Y-%m-%dT%H-%M-%S}-{tid}.jsonl"
     content = "".join(json.dumps(r, ensure_ascii=False)+"\n" for r in events).encode()
     relay.atomic(dest, content)
-    manifest = folder/"manifest.json"
-    title = "[Relay] "+" ".join(rows[0]["body"].split())[:75]
-    relay.atomic(manifest, json.dumps({"threads": [{"thread_id": tid, "title": title,
-        "rollout": str(dest.resolve()), "created_at": date, "messages": len(rows),
-        "sha256": relay.digest(content)}]}).encode())
-    a.codex_home.mkdir(parents=True, exist_ok=True)
-    bridge.install(manifest, a.codex, a.codex_home)
-    print(tid, bridge.verify(manifest, a.codex, a.codex_home))
+    return {"thread_id": tid, "title": "[Relay] "+" ".join(rows[0]["body"].split())[:75],
+            "rollout": str(dest.resolve()), "created_at": date, "messages": len(rows),
+            "sha256": relay.digest(content)}
 
 
 def command(cfg, a):

@@ -105,15 +105,133 @@ def exchange(t, context, args, warning):
         show(t,{0:T("Done","Готово"),1:T("Conflicts","Есть конфликты")}.get(code,T("Error","Ошибка")),lines)
 
 
+
+def pick_copy(t, cfg):
+    from . import restore as r
+    heading = T("1/4 · Source","1/4 · Откуда восстановить")
+    sources = r.discover([*folders(cfg), *r.drives()])
+    def source_menu(paths):
+        options = [Item(str(i),r.clean(p.name+" · "+str(p.parents[3]))) for i,p in enumerate(paths)]
+        options.append(Item("manual",T("Enter a folder containing DAKIR-Relay","Указать папку с DAKIR-Relay")))
+        def details(it):
+            path = paths[int(it.key)] if it.key.isdigit() else None
+            return [(r.clean(path) if path else T("Select the parent of DAKIR-Relay.",
+                                                  "Укажите папку, где лежит DAKIR-Relay."),GREEN),
+                    (T("One-way restore. Use only a trusted copy.",
+                       "Копия на диске не изменится. Выберите доверенный источник."),YELLOW)]
+        result = select(t,options,title=heading,details=details)
+        return None if result.back or not result.keys else result.keys[0]
+    key = source_menu(sources)
+    if not key:
+        return
+    while key=="manual":
+        path = ask_path(t,T("Folder containing DAKIR-Relay","Папка с DAKIR-Relay"))
+        if not path:
+            return
+        sources = r.discover([path], manual=True)
+        if not sources:
+            raise ValueError(T("No matching copy. Check the folder and download status.",
+                               "Копия не найдена. Проверьте папку и загрузку файлов."))
+        key = "0" if len(sources)==1 else source_menu(sources)
+        if not key:
+            return
+    return r.Copy(sources[int(key)])
+
+
+def pick_items(t, items, details):
+    if not items:
+        raise ValueError(T("No items in this copy","В этой копии нет данных для восстановления"))
+    key = choose(t,T("2/4 · What to restore","2/4 · Что восстановить"),
+                 [("some",T("Choose from list","Выбрать из списка")),
+                  ("all",T("Restore all","Восстановить всё")+" · "+str(len(items)))],
+                 [(T("Next, review destinations before confirming.",
+                     "Далее вы увидите пути и сможете отменить запись."),DIM)])
+    if key=="all":
+        return [i.key for i in items]
+    if not key:
+        return []
+    result = select(t,items,multi=True,details=details,empty_means_cursor=False,
+                    title=T("Space · mark   A · all   Enter · next","Пробел · отметить   A · все   Enter · далее"))
+    return [] if result.back else result.keys
+
+
+def confirm_plan(t, copy, lines, count):
+    from .restore import clean
+    preview = [(clean(copy.path),DIM), *lines]
+    while True:
+        action = choose(t,T("4/4 · Review","4/4 · Проверка"),
+                        [("no",T("Cancel","Отмена")),("list",T("Show full plan","Весь список и пути")),
+                         ("yes",T("Restore","Восстановить")+" · "+str(count))],preview)
+        if action!="list":
+            return action=="yes"
+        show(t,T("Preview · no writes","План · без записи"),preview)
+
+
+
+def restore_here(t, context, cfg):
+    from . import restore as r
+    from .environment import detect_codex
+    copy = pick_copy(t, cfg)
+    if not copy:
+        return
+    labels = r.labels(copy)
+    chosen = pick_items(t,[Item(k,v[0],v[1],DIM) for k,v in labels.items()],
+                        lambda it:[(it.label,""),(r.clean(labels[it.key][2]),DIM),(it.key,DIM)])
+    if not chosen:
+        return
+    exe = detect_codex()
+    home = Path(r.os.getenv("CODEX_HOME") or "~/.codex").expanduser().resolve()
+    path = cloud.expand(context["db_path"]).resolve()
+    choices = [("db",T("Agent Recall only","Только в Agent Recall"))]
+    if exe:
+        choices[:0] = [("auto",T("Codex · match project folders","Codex · найти папки проектов")),
+                       ("one",T("Codex · choose one folder","Codex · одна папка для всех"))]
+    key = choose(t,T("3/4 · Destination","3/4 · Куда восстановить"),choices,
+                 [(T("Codex creates [Relay] copies. Only text is transferred.",
+                     "Codex создаст копии [Relay]. Переносится только текст.") if exe else
+                   T("Codex CLI not found. Import into the archive now and continue later.",
+                     "Codex CLI не найден. Можно сохранить в архив и продолжить позже."),YELLOW),
+                  (str(path),DIM)])
+    if not key:
+        return
+    projects = {}
+    if key!="db":
+        for tid in chosen:
+            projects[tid] = r.local_project(labels[tid][2]) if key=="auto" else None
+        missing = [k for k,v in projects.items() if not v]
+        if missing:
+            fallback = ask_path(t,T("Local folder for chats","Папка на этом ПК для чатов")+" · "+str(len(missing)))
+            if not fallback:
+                return
+            for tid in missing:
+                projects[tid] = Path(fallback)
+    lines = [("Agent Recall → "+str(path),GREEN)]
+    if projects:
+        lines += [("Codex [Relay] → "+str(home),GREEN),
+                  (T("Only text. Project files and attachments stay on the original PC.",
+                     "Только текст. Файлы проектов и вложения перенесите отдельно."),YELLOW)]
+    lines += [(T("Divergent chats are skipped. Backup","Расходящиеся чаты пропускаются. Резервная копия")
+               +" · "+str(CONFIG.parent/"restore/codex"),DIM)]
+    lines += [(labels[k][0]+" · "+k[:8]+(" → "+str(projects[k]) if projects else ""),"") for k in chosen]
+    if confirm_plan(t,copy,lines,len(chosen)):
+        run, skipped = r.restore_chats(copy,chosen,path,CONFIG.parent,projects,exe,home)
+        show(t,T("Restore results","Итоги восстановления"),
+             [(T("Processed","Обработано")+" · "+str(len(chosen)-len(skipped)),GREEN),
+              (T("Skipped","Пропущено")+" · "+str(len(skipped)),YELLOW),
+              (str(run),DIM)]+[(labels[k][0],YELLOW) for k in skipped])
+
+
+
 def screen(t, context):
     cfg=json.loads(CONFIG.read_bytes()) if CONFIG.exists() else {}
     while True:
         paths=folders(cfg)
         summary=[(warning,YELLOW),("", "")]+[(path,GREEN if Path(path).is_dir() else RED) for path in paths]
         if not paths:
-            summary.append((T("First choose a shared folder.","Сначала добавьте папку для обмена."),DIM))
+            summary.append((T("New PC? Choose Restore to find copies.","Новый ПК? Для поиска копий выберите «Восстановить на этом ПК»."),DIM))
         choices=list(actions)
         choices.insert(len(choices) if paths else 0,("folders",T("Drives and folders","Диски и папки")))
+        choices.insert(1 if not paths else 0,("restore",T("Restore on this PC","Восстановить на этом ПК")))
         choices.append(("remove",T("How to uninstall","Как удалить программу")))
         key=choose(t,title,choices,summary)
         if not key:
@@ -121,6 +239,8 @@ def screen(t, context):
         try:
             if key=="remove":
                 show(t,T("How to uninstall","Как удалить программу"),[(uninstall,""),("", ""), (str(CONFIG),DIM)])
+            elif key=="restore":
+                restore_here(t,context,cfg)
             elif key=="folders":
                 setup(t,cfg)
             else:

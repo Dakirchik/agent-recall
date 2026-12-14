@@ -1,5 +1,5 @@
-Open the [DAKIR website](https://dakir.tech/) and [Telegram](https://t.me/dakirtech) from About DAKIR. GitHub and Habr profiles are available on the website.
+Open **brain → Codex chats across PCs → Restore on this PC**. Pick individual chats with Space or restore all. Keep them in Agent Recall or create [Relay] branches when the Codex CLI is available. Review project matches under the current user profile and choose a fallback for missing directories before confirming. Text only. Divergent chats are skipped.
 
-Open **brain → Codex chats across PCs** to select conversations and continue a copy on another PC. Disconnect folders under **Drives and folders**. Run **brainctl uninstall** to remove the program, scheduler and MCP integrations. The database, native Codex sessions and shared copies remain. Files are stored without encryption. Use trusted folders only. Older encrypted archives remain separate.
+Use only trusted copies. Restore reads one source and does not upload data.
 
 Built by [DAKIR](https://dakir.tech/) · [Telegram](https://t.me/dakirtech)
