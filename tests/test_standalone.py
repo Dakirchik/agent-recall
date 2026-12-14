@@ -68,3 +68,27 @@ def test_version_check(monkeypatch):
     from agent_recall import maintenance as m
     monkeypatch.setattr(m.urllib.request,"urlopen",lambda *a,**kw:io.BytesIO(b'{"tag_name":"v9.10.0"}'))
     assert m.latest()==("9.10.0",True)
+
+def test_outgoing_only(tmp_path,monkeypatch):
+    from agent_recall import db
+    from agent_recall.config import load_config
+    cfg=load_config(tmp_path/"none.toml")
+    cfg["db_path"]=str(tmp_path/"data"/"brain.db")
+    cfg["codex"]["dirs"]=[]
+    conn=db.connect(cfg["db_path"])
+    db.upsert_items(conn,[dict(id="codex:local:1",thread_id="local",source="codex",kind="message",
+                               body="Local",author="user",created_at="2026-01-01T10:00:00Z")])
+    conn.commit()
+    conn.close()
+    disk=tmp_path/"disk"
+    root=disk/"DAKIR-Relay/v2/codex/main/files"
+    root.mkdir(parents=True)
+    (root/"other").write_bytes(b"[]")
+    monkeypatch.setattr(menu,"CONFIG",tmp_path/"prefs/settings.json")
+    term=Term(keys=["enter","enter","down","enter","enter"],out=io.StringIO(),size=(112,35))
+    menu.action(term,cfg,"send",{"root":str(disk)})
+    assert (root/"local").exists()
+    assert (root/"other").read_bytes()==b"[]"
+    conn=db.connect(cfg["db_path"])
+    assert conn.execute("select distinct thread_id from items").fetchall()[0][0]=="local"
+    conn.close()

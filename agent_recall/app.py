@@ -7,7 +7,7 @@ sync, importers, integrations). Screens:
   Search    — full-text search over all sources
   Recent    — latest items
   Projects  — timelines and project handoffs
-  Sync now, Import a chat export, Agents (MCP), Status & paths, Language
+  Sync now · local index, Import a chat export, Agents (MCP), Status & paths, Language
 """
 from __future__ import annotations
 
@@ -134,7 +134,7 @@ class App:
 
     def main_menu(self) -> str | None:
         conn = self.conn()
-        no_db = T("no database yet — run Sync now first", "базы ещё нет — сначала «Синхронизировать»")
+        no_db = T("no database yet — run Sync now · local index first", "базы ещё нет — сначала «Обновить местный архив»")
         n_threads = n_projects = 0
         last_sync = ""
         if conn:
@@ -147,21 +147,22 @@ class App:
                 last_sync = local(row[0], "%d.%m %H:%M") if row and row[0] else ""
         dis = None if conn else no_db
         items = [
-            Item("#work", T("Work with your memory", "Работа с памятью"), header=True),
-            Item("sessions", T("Sessions — continue in another AI", "Сессии — продолжить в другом ИИ"),
+            Item("#work", T("Work with your memory", "Местный архив"), header=True),
+            Item("sessions", T("Sessions — continue in another AI", "Чаты и передача контекста"),
                  str(n_threads) if conn else "", DIM, disabled=dis),
             Item("search", T("Search", "Поиск"), disabled=dis),
             Item("recent", T("Recent", "Последнее"), disabled=dis),
             Item("projects", T("Projects", "Проекты"), str(n_projects) if conn else "", DIM, disabled=dis),
             Item("#data", T("Data", "Данные"), header=True),
-            Item("sync", T("Sync now", "Синхронизировать"), last_sync, DIM),
+            Item("sync", T("Sync now · local index", "Обновить местный архив"), last_sync, DIM),
             Item("devices", T("Codex chats across PCs", "Чаты Codex между ПК")),
-            Item("import", T("Import a chat export (Claude app, ChatGPT)…", "Импорт экспорта чатов (Claude, ChatGPT)…")),
+            Item("import", T("Import a chat export (Claude app, ChatGPT)…", "Импорт из Claude и ChatGPT")),
             Item("#setup", T("Setup", "Настройка"), header=True),
-            Item("auto_sync", T("Auto-sync", "Автосинхронизация")),
+            Item("auto_sync", T("Auto-sync", "Обновление архива по расписанию")),
             Item("agents", T("Agents (MCP)", "Агенты (MCP)")),
             Item("status", T("Status and paths", "Состояние и пути")),
             Item("language", T("Language: English", "Язык: русский")),
+            Item("#support",T("Help and updates","Помощь и обновления"),header=True),
             Item("help", T("Help", "Помощь")),
             Item("maintenance", T("Updates and removal","Обновление и удаление")),
             Item("dakir", T("About DAKIR", "О DAKIR")),
@@ -180,15 +181,15 @@ class App:
             "projects": [(T("Project timelines and project handoffs.", "Таймлайны проектов и handoff по проекту."), ""), ("", ""),
                          (T("Projects are rules in config.toml: working folder, repo, note path, tags, Jira keys.",
                             "Проекты — это правила в config.toml: рабочая папка, репозиторий, путь заметки, теги, ключи Jira."), DIM)],
-            "devices": [(T("Choose chats to transfer or continue in Codex on this PC.", "Выберите чаты для обмена или продолжите диалог в Codex на этом ПК."), "")],
-            "sync": [(T("Pull new data from all sources right now.", "Забрать новые данные из всех источников прямо сейчас."), ""), ("", ""),
-                     (T("Optional scheduling is available under Auto-sync.", "Расписание можно включить в разделе «Автосинхронизация»."), DIM)],
+            "devices": [(T("Save chats to drives or restore them from another PC.", "Сохраните чаты на диски, восстановите их на этом ПК или создайте копию в Codex."), "")],
+            "sync": [(T("Refresh local search. No chats are sent to another PC.", "Обновить поиск на этом ПК из подключённых источников. Чаты на диски не отправляются."), ""), ("", ""),
+                     (T("Optional scheduling is available under Auto-sync.", "Расписание можно включить в разделе «Обновление архива по расписанию»."), DIM)],
             "import": [(T("Add a Claude or ChatGPT export to shared memory, or transfer Claude chats into Codex history.",
                           "Добавить экспорт Claude или ChatGPT в общую память или перенести чаты Claude в историю Codex."), ""),
                        ("", ""), (T("Before importing, read Prepare Claude export or Prepare ChatGPT export in this menu.",
                                         "Перед импортом прочитайте «Подготовка экспорта Claude» или «Подготовка экспорта ChatGPT» в этом меню."), DIM)],
             "auto_sync": [(T("Choose whether to run sync automatically, and how often.",
-                              "Выберите, запускать ли синхронизацию автоматически и как часто."), ""),
+                              "По расписанию обновляется только местный архив. Обмен с другими ПК запускается отдельно."), ""),
                           (T("Disabling removes the OS scheduler job. Your data and manual sync remain available.",
                              "При отключении задача удаляется из планировщика ОС. Данные и ручная синхронизация остаются доступны."), DIM)],
             "agents": [(T("Connect the memory to Claude Code, Codex and Cline over MCP, so they can search it themselves.",
@@ -202,7 +203,7 @@ class App:
                         "Ожидаемые результаты при включении и после удаления, а также проверка старых установок."), DIM)],
             "maintenance": [(T("Checking for updates requires internet.","Для проверки обновлений нужен интернет."), DIM)],
             "dakir": dakir_info(),
-            "quit": [],
+            "quit": [(T("Close Agent Recall.","Закрыть Agent Recall."),DIM)],
         }
         res = select(self.t, items, title=T("What do you want to do?", "Что сделать?"), crumbs=T("Home", "Главная"),
                      details=lambda it: about.get(it.key, []),
@@ -248,7 +249,7 @@ class App:
             with closing(conn):
                 rows = query.list_threads(conn, project=project, limit=400)
                 if not rows:
-                    message(self.t, [(T("No sessions yet. Run Sync now, or import a chat export.",
+                    message(self.t, [(T("No sessions yet. Run Sync now · local index, or import a chat export.",
                                         "Сессий пока нет. Запустите синхронизацию или импортируйте экспорт чатов."), "")],
                             title=T("Sessions", "Сессии"))
                     return
@@ -456,7 +457,7 @@ class App:
                     (str(self.cfg["_config_path"]), BOLD), ("", ""),
                     ("[[projects]]", CYAN), ('id = "shop"', CYAN), ('name = "Online shop"', CYAN),
                     ('cwd = ["*shop-frontend*"]', CYAN), ('jira = ["SHOP"]', CYAN), ("", ""),
-                    (T("Then run Sync now (or: brain projects --rebuild).", "Затем «Синхронизировать» (или: brain projects --rebuild)."), DIM),
+                    (T("Then run Sync now · local index (or: brain projects --rebuild).", "Затем «Обновить местный архив» (или: brain projects --rebuild)."), DIM),
                 ], title=T("Projects", "Проекты"))
                 return
             rules = {p["id"]: p for p in self.cfg.get("projects", [])}
@@ -798,7 +799,7 @@ class App:
     def screen_auto_sync(self) -> None:
         from .scheduler import Scheduler, ScheduleError
         scheduler = Scheduler(self.cfg)
-        title = T("Auto-sync", "Автосинхронизация")
+        title = T("Auto-sync", "Обновление архива по расписанию")
         while True:
             try:
                 self.busy(T("Checking the scheduler…", "Проверяю планировщик…"))

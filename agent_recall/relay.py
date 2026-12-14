@@ -185,6 +185,13 @@ def exchange(a, source, kind):
         if not heads:
             raise ValueError("Повреждена история версий")
         different = len({r[0] for r in heads}) > 1
+        if getattr(a,"upload_only",False):
+            if not rows[0]:
+                continue
+            if different or rows[0] not in heads:
+                print("Пропущено · на диске другая версия",label)
+                conflicts += 1
+                continue
         if different and not (name in a.keep_local and rows[0]):
             print("Конфликт · обе версии сохранены",label)
             conflicts += 1

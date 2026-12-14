@@ -187,7 +187,7 @@ def test_language_switch_writes_config(filled):
     keys = ["down"] * 10 + ["enter", "down", "enter", "q"]
     t = run(filled, keys)
     cfg_text = (filled.root / "config.toml").read_text(encoding="utf-8")
-    assert 'language = "ru"' in cfg_text and "Сессии" in frames(t)[-1]
+    assert 'language = "ru"' in cfg_text and "Чаты и передача контекста" in frames(t)[-1]
 
 
 def test_set_config_value_keeps_tables(tmp_path):

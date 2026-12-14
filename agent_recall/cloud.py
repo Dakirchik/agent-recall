@@ -17,6 +17,7 @@ from .sync import Lock
 def register(sub):
     p = sub.add_parser("cloud", help="sync Codex text conversations across devices")
     relay.options(p)
+    p.add_argument("--upload-only",action="store_true",help="Только отправить из местного архива")
     p.add_argument("--thread", action="append", help="Ограничить обмен выбранным ID")
     p.add_argument("--list", action="store_true", help="Локальные диалоги Agent Recall")
     p.add_argument("--open", metavar="ID", help="Создать продолжение в Codex из локальной истории")

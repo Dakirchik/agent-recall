@@ -475,7 +475,7 @@ def select(term: Term, items: list[Item], *, title: str = "", crumbs: str = "", 
             rows_out.append(style(fit(T("  nothing found", "  ничего не найдено"), list_w), DIM))
         rows_out += [" " * list_w] * (list_h - len(rows_out))
         # scroll position
-        if len(vis) > list_h:
+        if len(vis) > list_h and cursor != offset + list_h - 1:
             rows_out[-1] = style(fit(T(f"  {offset + 1}–{min(len(vis), offset + list_h)} of {len(vis)} ↓", f"  {offset + 1}–{min(len(vis), offset + list_h)} из {len(vis)} ↓"),
                                      list_w), DIM)
 

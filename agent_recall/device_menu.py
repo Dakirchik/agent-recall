@@ -12,8 +12,27 @@ CONFIG = Path.home()/".dakir-relay"/"agent-recall.json"
 
 
 def choose(t, title, choices, lines=()):
-    result = select(t, [Item(key, text) for key,text in choices], title=title,
-                    details=lambda _:list(lines), right_enters=True)
+    help_text = {
+        "add":T("Select a local folder, a network share or an external drive.","Укажите местную папку, сетевую папку или внешний диск."),
+        "yandex":T("Use the Yandex Disk folder on this PC.","Использовать папку Яндекс Диска на этом ПК."),
+        "git":T("Use a dedicated private clone. Exchange pulls and pushes commits.","Выберите отдельный приватный клон. При обмене Git получает и отправляет коммиты."),
+        "no":T("Go back without writing.","Вернуться без записи."),
+        "manual":T("Enter a folder path.","Введите путь к папке."),
+        "auto":T("Match paths in your home folder.","Ищем существующие папки в вашем профиле."),
+        "one":T("Choose a shared destination for the selected chats.","Выберите один проект для всех отмеченных чатов."),
+        "db":T("Keep the text in the local archive only.","Сохранить текст только в местном архиве."),
+        "global":T("Available in every project.","Будут доступны во всех проектах."),
+        "project":T("Choose one project folder.","Укажите папку одного проекта."),
+        "library":T("Save privately without activating skills.","Сохранить без подключения к проектам."),
+        "all":T("Select every item for preview.","Включить всё в предварительный список."),
+        "some":T("Use Space to mark individual items.","Отметьте нужные строки пробелом."),
+        "files":T("Inspect paths without writing.","Посмотреть пути без записи."),
+        "back":T("Return to the list and change the check marks.","Вернуться к списку и изменить отметки."),
+    }
+    def detail(it):
+        desc = help_text.get(it.key,it.label)
+        return [(desc,GREEN),("", ""),*lines]
+    result = select(t, [Item(key, text) for key,text in choices], title=title,details=detail)
     return None if result.back or not result.keys else result.keys[0]
 
 
@@ -47,7 +66,7 @@ def setup(t, config):
         for i,path in enumerate(paths):
             choices.append((str(i),T("Disconnect","Отключить")+" · "+path))
         key=choose(t,T("Storage folders","Папки для обмена"),choices,
-                   [(T("Disconnecting keeps all files.","При отключении все файлы сохранятся."),DIM)])
+                   [(T("Disconnecting keeps all files.","При отключении все файлы сохранятся."),DIM)]+[(p,GREEN if Path(p).is_dir() else RED) for p in paths])
         if not key:
             return
         if key.isdigit():
@@ -222,18 +241,46 @@ def restore_here(t, context, cfg):
 
 
 
+
+def device_choice(t,paths,last):
+    items,notes = [],{}
+    for heading,options in groups():
+        items.append(Item("#"+heading,heading,header=True))
+        for key,label,description in options:
+            items.append(Item(key,label))
+            notes[key] = description
+    def details(it):
+        result = [(it.label,GREEN),("", ""),(notes[it.key],""),("", "")]
+        if it.key in ("remove","open","project"):
+            return result
+        result += [(T("Connected folders","Папки для обмена"),DIM)]
+        result += [(path,GREEN) if Path(path).is_dir() else
+                   (T("Offline · ","Недоступна · ")+path,RED) for path in paths]
+        if not paths:
+            result.append((T("Choose Drives and folders to connect storage.",
+                             "Добавьте хранилище в «Диски и папки»."),DIM))
+        return result + [("", ""),(warning,YELLOW)]
+    result = select(t,items,title=title,crumbs=T("Transfer","Перенос"),details=details,
+                    start=last or ("folders" if not paths else None))
+    return None if result.back or not result.keys else result.keys[0]
+
+
+def common_actions():
+    return (T("Settings and help","Настройки и помощь"),[
+        ("folders",T("Drives and folders","Диски и папки"),
+         T("Connect Yandex Disk, a private Git clone or several USB drives. Disconnecting leaves copies intact.",
+           "Добавьте Яндекс Диск, локальный клон приватного Git или несколько внешних дисков. Отключение сохранит копии.")),
+        ("remove",T("Removal instructions","Как удалить программу"),
+         T("See what is kept. To uninstall, use Updates and removal on the home screen.",
+           "Здесь только инструкция. Для удаления откройте «Обновление и удаление» в главном меню."))])
+
+
 def screen(t, context):
     cfg=json.loads(CONFIG.read_bytes()) if CONFIG.exists() else {}
+    key = None
     while True:
-        paths=folders(cfg)
-        summary=[(warning,YELLOW),("", "")]+[(path,GREEN if Path(path).is_dir() else RED) for path in paths]
-        if not paths:
-            summary.append((T("New PC? Choose Restore to find copies.","Новый ПК? Для поиска копий выберите «Восстановить на этом ПК»."),DIM))
-        choices=list(actions)
-        choices.insert(len(choices) if paths else 0,("folders",T("Drives and folders","Диски и папки")))
-        choices.insert(1 if not paths else 0,("restore",T("Restore on this PC","Восстановить на этом ПК")))
-        choices.append(("remove",T("How to uninstall","Как удалить программу")))
-        key=choose(t,title,choices,summary)
+        key = device_choice(t,folders(cfg),key)
+
         if not key:
             return
         try:
@@ -254,9 +301,29 @@ import sqlite3
 title=T("Codex chats across PCs","Чаты Codex между ПК")
 warning=T("Messages and paths are readable by anyone with folder access. Use a private folder.",
           "Тексты чатов и пути проектов видны всем, у кого есть доступ к папке. Выбирайте личную папку.")
-actions=[("pick",T("Choose chats to sync","Выбрать чаты для обмена")),
-         ("all",T("Sync all Codex chats","Синхронизировать все чаты Codex")),
-         ("open",T("Continue a chat in Codex","Продолжить чат в Codex"))]
+def groups():
+    return [
+        (T("Transfer","Перенос между ПК"),[
+            ("send",T("Save chats to drives","Сохранить чаты на диски"),
+             T("This PC → drives. Choose conversations from the local archive. Reads Codex first if enabled. No incoming changes.",
+               "Этот ПК → диски. Выберите чаты из местного архива. Если сбор из Codex включён, сначала обновим архив. Обратно с дисков ничего не загрузится.")),
+            ("restore",T("Restore chats from disk","Восстановить чаты с диска"),
+             T("Drive → this PC. Pick chats to save in Agent Recall or create [Relay] branches in Codex. Project files are not included.",
+               "Диск → этот ПК. Выберите чаты. Сохраните их в Agent Recall или создайте ветки [Relay] в Codex. Файлы проекта перенесите отдельно."))]),
+        (T("Local chats","Чаты на этом ПК"),[
+            ("open",T("Create a copy in Codex","Создать копию чата в Codex"),
+             T("Local archive → Codex. Select one chat and its project. Creates a [Relay] branch without changing the original.",
+               "Архив на ПК → Codex. Выберите один чат и папку проекта. Создастся отдельная ветка [Relay]. Исходный чат останется."))]),
+        (T("Two-way exchange","Обмен в обе стороны"),[
+            ("pick",T("Exchange selected chats","Обменять выбранные чаты"),
+             T("Archive ↔ drives. Mark the chats to send or receive. Review the directions before applying. No Codex branches are created.",
+               "Архив ↔ диски. Отметьте чаты для отправки или получения. Направление видно в плане. Ветки в Codex не создаются.")),
+            ("all",T("Exchange the entire archive","Обменять весь архив Codex"),
+             T("Archive ↔ drives. Includes all Codex chats, even archived ones. Review the plan before applying.",
+               "Архив ↔ диски. В обмен попадут все чаты Codex, включая архивные. Проверьте план перед записью."))]),
+        common_actions()]
+
+
 uninstall=T("Run brainctl uninstall to remove the program, schedule and MCP connections. The database and shared copies remain. Delete this settings file to reset sync.",
             "Выполните brainctl uninstall для удаления программы, задания и подключений MCP. База и копии останутся. Для сброса настроек удалите файл ниже.")
 
@@ -298,12 +365,14 @@ def action(t,cfg,key,data):
         show(t,title,[(T("No chats yet. Sync from the first PC.","Чатов пока нет. Выполните обмен на первом ПК."),DIM)])
         return
     result=select(t,[Item(tid,text or tid,date,DIM) for tid,(text,date) in labels.items()],
-                  multi=key=="pick",title=T("Choose a chat","Выберите чат"),
+                  multi=key!="open",title=T("Save to drives · Space to select","На диски · Пробел для выбора") if key=="send" else T("Choose a chat","Выберите чат"),
                   details=lambda it:[(it.label,""),(it.key,DIM),
                       (T("On this PC","На этом ПК") if it.key in local else T("On disk","На диске"),GREEN)])
     if result.back or not result.keys:
         return
-    if key=="pick":
+    if key in ("pick","send"):
+        if key=="send":
+            args.append("--upload-only")
         for tid in result.keys:
             args+=["--thread",tid]
         exchange(t,cfg,args,warning)
@@ -312,5 +381,10 @@ def action(t,cfg,key,data):
         if path and choose(t,T("Create a new Codex branch?","Создать отдельную ветку в Codex?"),
                            [("no",T("Cancel","Отмена")),("yes",T("Continue","Продолжить"))],
                            [(labels[result.keys[0]][0],""),(path,DIM)])=="yes":
-            code,lines=execute(cfg,["--open",result.keys[0],"--project",path,"--apply"])
+            from .environment import detect_codex
+            exe = detect_codex()
+            if not exe:
+                show(t,title,[(T("Codex CLI not found","Codex CLI не найден"),RED)])
+                return
+            code,lines=execute(cfg,["--open",result.keys[0],"--project",path,"--codex",str(exe),"--apply"])
             show(t,T("Could not import","Ошибка переноса") if code else T("Chat copied","Чат перенесён"),lines)

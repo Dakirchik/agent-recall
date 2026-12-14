@@ -27,9 +27,11 @@ Sample selection with demo data. Use the arrow keys to move, Enter to confirm an
 Open **brain → Codex chats across PCs** to select conversations and continue a copy on another PC. Disconnect folders under **Drives and folders**. Run **brainctl uninstall** to remove the program, scheduler and MCP integrations. The database, native Codex sessions and shared copies remain. [Setup and removal (RU)](RELAY.ru.md).
 
 
+Open **brain → Codex chats across PCs**. Save chats to drives is upload-only. Restore chats from disk reads one copy. Create a copy in Codex makes a separate branch. Two-way exchange and local indexing have separate controls.
+
 ## Restore on a new PC
 
-Open **brain → Codex chats across PCs → Restore on this PC**. Pick individual chats with Space or restore all. Keep them in Agent Recall or create [Relay] branches when the Codex CLI is available. Review project matches under the current user profile and choose a fallback for missing directories before confirming. Text only. Divergent chats are skipped.
+Open **brain → Codex chats across PCs → Restore chats from disk**. Pick individual chats with Space or restore all. Keep them in Agent Recall or create [Relay] branches when the Codex CLI is available. Review project matches under the current user profile and choose a fallback for missing directories before confirming. Text only. Divergent chats are skipped.
 
 Select one trusted, fully downloaded v2 copy. Discovery checks configured folders, Yandex Disk, OneDrive and Windows drives, including one level below each. For Git, update your local clone first. Restore never uploads files.
 
