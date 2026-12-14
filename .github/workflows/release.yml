@@ -1,13 +1,10 @@
 name: Publish release
 on:
-  workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['.github/workflows/release.yml']
-    tags: ['v0.5.1']
+    tags: ['v0.6.0']
 
 concurrency:
-  group: release-v0.5.1
+  group: release-v0.6.0
   cancel-in-progress: false
 
 permissions:
@@ -21,22 +18,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: refs/tags/v0.5.1
+          ref: refs/tags/v0.6.0
       - name: Verify release commit
         shell: pwsh
         run: |
-          if ((git rev-parse HEAD) -ne 'fe7623f6f630003e9830613a723a7df41fe4f932') { throw "Unexpected tag target" }
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw "Unexpected tag target" }
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
       - name: Build and verify
         shell: pwsh
         run: |
-          python -m pip install pytest ".[mcp]"
+          python -m pip install pytest ".[mcp,cloud]"
           if ($LASTEXITCODE) { throw "Install failed" }
           python -m pytest -q --basetemp C:/release-tests-$env:GITHUB_RUN_ID
           if ($LASTEXITCODE) { throw "Tests failed" }
-          git archive --format=zip --output=agent-recall-0.5.1.zip HEAD -- agent_recall brainctl.ps1 brainctl.sh install.cmd install.command install.sh pyproject.toml README.ru.md docs README.md LICENSE NOTICE.txt
+          git archive --format=zip --prefix=agent-recall-0.6.0/ --output=agent-recall-0.6.0.zip HEAD
           if ($LASTEXITCODE) { throw "Packaging failed" }
       - name: Publish missing files
         shell: pwsh
@@ -44,14 +41,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = 'v0.5.1'
-          $files = @('agent-recall-0.5.1.zip')
+          $tag = 'v0.6.0'
+          $files = @('agent-recall-0.6.0.zip')
           $endpoint = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$tag"
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN" }
           $response = Invoke-WebRequest -Uri $endpoint -Headers $headers -SkipHttpErrorCheck
           if ($response.StatusCode -eq 404 -and $env:GITHUB_REF -eq "refs/tags/$tag") {
             Get-FileHash -Path $files -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content SHA256SUMS.txt -Encoding utf8
-            gh release create "v0.5.1" --verify-tag --title "agent-recall 0.5.1 — Terminal themes and readability" --notes-file RELEASE.md agent-recall-0.5.1.zip SHA256SUMS.txt
+            gh release create "v0.6.0" --verify-tag --title "Agent Recall 0.6.0 — Encrypted Codex history across devices" --notes-file RELEASE.md agent-recall-0.6.0.zip SHA256SUMS.txt
             if ($LASTEXITCODE) { throw 'Release creation failed' }
             return
           }

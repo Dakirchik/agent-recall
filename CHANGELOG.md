@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 — Encrypted Codex history across devices
+
+Sync selected or all indexed Codex text conversations across devices. Continue a transcript in a new local Codex branch with a selected project directory. Tool results, credentials, attachments and running processes are excluded.
+
 ## 0.5.1
 
 Updated the terminal interface with a light theme and clearer selection highlights. The About screen links to GitHub and Habr.

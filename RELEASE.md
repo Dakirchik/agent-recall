@@ -1,3 +1,3 @@
-Updated the terminal interface with a light theme and clearer selection highlights. The About screen links to GitHub and Habr.
+Sync selected or all indexed Codex text conversations across devices. Continue a transcript in a new local Codex branch with a selected project directory. Tool results, credentials, attachments and running processes are excluded.
 
-Download agent-recall-0.5.1.zip, extract it and run install.cmd on Windows. For macOS and Linux, follow the README included in the archive.
+Extract agent-recall-0.6.0.zip and run StartRelay.cmd on Windows with Python 3.11+. For the CLI, install the cloud extra with python -m pip install ".[cloud]". Preview the plan before applying changes.

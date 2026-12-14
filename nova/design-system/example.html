@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Nova example</title>
+  <link rel="stylesheet" href="../tokens/nova.css" /><link
+    rel="stylesheet"
+    href="../design-system/ui.css"
+  />
+  <main class="panel" style="max-width: 38rem; margin: 10vh auto">
+    <img src="../assets/logos/symbol-dark.svg" width="72" alt="DAKIR" />
+    <h1>Nova</h1>
+    <label
+      ><input
+        type="checkbox"
+        onchange="
+          document.documentElement.dataset.theme = this.checked
+            ? 'light'
+            : 'dark'
+        "
+      />Light theme</label
+    >
+    <div class="row">
+      <a class="btn primary" href="https://github.com/Dakirchik">Open GitHub</a
+      ><a href="../DESIGN.md" download>DESIGN.md</a>
+    </div>
+  </main>
+</html>

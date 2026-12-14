@@ -560,6 +560,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("path", help=_("export zip, unpacked folder or conversations.json"))
     sp.set_defaults(fn=cmd_import)
 
+    from . import cloud
+    cloud.register(sub)
+
     sp = sub.add_parser("codex-import", help=_("experimental: migrate Claude web exports into native Codex history"))
     actions = sp.add_subparsers(dest="action", required=True)
     prepare = actions.add_parser("prepare", help=_("prepare conversations, projects and artifacts without changing Codex"))

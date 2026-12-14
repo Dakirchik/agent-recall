@@ -1,5 +1,7 @@
 ![DAKIR · agent-recall](docs/dakir.svg)
 
+**Optional device sync** · Run StartRelay.cmd or install the cloud extra for encrypted sync. [Guide in Russian](RELAY.ru.md).
+
 # agent-recall
 
 **English** · [Русский](README.ru.md)
