@@ -150,17 +150,21 @@ def labels(copy):
     return dict(sorted(result.items(),key=lambda x:x[1][1],reverse=True))
 
 
-def restore_chats(copy, ids, path, state, projects, executable, home):
+def restore_chats(copy, ids, path, state, projects, executable, home, *, default_workspace=None):
     copy.separate(path)
     copy.separate(state)
     if projects:
         copy.separate(home)
-        if not executable or any(not projects[k].is_dir() for k in ids):
+        if not executable or any(projects[k] != default_workspace and not projects[k].is_dir() for k in ids):
             raise ValueError(T("Check Codex and project folders","Проверьте Codex и папки проектов"))
+        if default_workspace is not None:
+            copy.separate(default_workspace)
     path.parent.mkdir(parents=True,exist_ok=True)
     with cloud.Lock(path.with_name("brain.lock")) as lock:
         if not lock.acquired:
             raise ValueError(T("Sync in progress","Идёт синхронизация"))
+        if default_workspace is not None:
+            default_workspace.mkdir(exist_ok=True)
         run = state/"restore"/"codex"/uuid.uuid4().hex
         run.mkdir(parents=True,exist_ok=False)
         if path.exists():

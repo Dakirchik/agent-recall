@@ -1,10 +1,10 @@
 name: Publish release
 on:
   push:
-    tags: ['v0.9.0']
+    tags: ['v0.9.1']
 
 concurrency:
-  group: release-v0.9.0
+  group: release-v0.9.1
   cancel-in-progress: false
 
 permissions:
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: refs/tags/v0.9.0
+          ref: refs/tags/v0.9.1
       - name: Verify release commit
         shell: pwsh
         run: |
@@ -33,7 +33,7 @@ jobs:
           if ($LASTEXITCODE) { throw "Install failed" }
           python -m pytest -q --basetemp C:/release-tests-$env:GITHUB_RUN_ID
           if ($LASTEXITCODE) { throw "Tests failed" }
-          git archive --format=zip --prefix=agent-recall-0.9.0/ --output=agent-recall-0.9.0.zip HEAD
+          git archive --format=zip --prefix=agent-recall-0.9.1/ --output=agent-recall-0.9.1.zip HEAD
           if ($LASTEXITCODE) { throw "Packaging failed" }
       - name: Publish missing files
         shell: pwsh
@@ -41,14 +41,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = 'v0.9.0'
-          $files = @('agent-recall-0.9.0.zip')
+          $tag = 'v0.9.1'
+          $files = @('agent-recall-0.9.1.zip')
           $endpoint = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$tag"
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN" }
           $response = Invoke-WebRequest -Uri $endpoint -Headers $headers -SkipHttpErrorCheck
           if ($response.StatusCode -eq 404 -and $env:GITHUB_REF -eq "refs/tags/$tag") {
             Get-FileHash -Path $files -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content SHA256SUMS.txt -Encoding utf8
-            gh release create "v0.9.0" --verify-tag --title "Agent Recall 0.9.0 — Clearer Codex chat transfers" --notes-file RELEASE.md agent-recall-0.9.0.zip SHA256SUMS.txt
+            gh release create "v0.9.1" --verify-tag --title "Agent Recall 0.9.1 — Restore navigation and default workspace" --notes-file RELEASE.md agent-recall-0.9.1.zip SHA256SUMS.txt
             if ($LASTEXITCODE) { throw 'Release creation failed' }
             return
           }

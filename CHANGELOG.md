@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1
+
+При восстановлении чатов ←, Backspace и Esc возвращают на предыдущий экран и сохраняют выбор. Для Codex предлагается отдельная рабочая папка. Свой проект можно выбрать в Проводнике. Перед подтверждением видны рабочая папка и хранилище сессий.
+
+Use Left, Backspace or Esc to go back one screen during chat restore and keep your selections. Codex restore offers a dedicated working folder or lets you browse to an existing project. Review both the working folder and session storage before restoring.
+
 ## 0.9.0
 
 Откройте **brain → Чаты Codex между ПК**. Выберите «Сохранить чаты на диски» для отправки с этого ПК или «Восстановить чаты с диска» для получения. «Создать копию чата в Codex» открывает отдельную ветку из местного архива. «Обменять выбранные чаты» и «Обменять весь архив Codex» работают в обе стороны. «Обновить местный архив» в главном меню обновляет данные только на этом ПК.
